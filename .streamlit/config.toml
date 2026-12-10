@@ -1,0 +1,31 @@
+# Look and feel ("Carolina": sky blue + navy). This file has no secrets, so it's safe to upload to GitHub.
+# Hover effects and the step tracker are in look.py.
+[theme]
+base = "light"
+primaryColor = "#4B9CD3"            # sky blue: buttons, checkboxes, active menu item
+backgroundColor = "#F4F8FC"         # very light blue page background
+secondaryBackgroundColor = "#E8F2FA" # text boxes and chips
+textColor = "#13294B"               # navy
+linkColor = "#2A6A9E"
+borderColor = "#DCE6F1"
+showWidgetBorder = true
+font = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+headingFont = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+codeFont = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"   # the copy boxes use the same font as the app
+codeFontSize = "14px"
+codeBackgroundColor = "#FFFFFF"
+baseRadius = "12px"
+showSidebarBorder = false
+
+[theme.sidebar]
+backgroundColor = "#13294B"          # navy sidebar
+secondaryBackgroundColor = "#1C3A66"
+textColor = "#E6EEF7"
+borderColor = "#24477A"
+
+[client]
+toolbarMode = "minimal"   # hide developer menus from people using the app
+
+[browser]
+gatherUsageStats = false

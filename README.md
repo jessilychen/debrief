@@ -1,0 +1,124 @@
+# 🤝 Debrief
+
+**Turn messy notes from a recruiting event into organized contacts and personalized follow-up emails in about two minutes.**
+
+**Live demo:** _add your Streamlit link here_ (passcode required)
+
+![Demo](demo.gif)
+<!-- Record with Kap (free on Mac), save as demo.gif in this folder. -->
+
+## The problem
+
+At firm visits (say, a bank visiting UNC), students talk to 10+ bankers back to back. By the time they get home, they've forgotten names, details and who asked them to follow up. Networking trackers exist, but nobody keeps them up, because typing notes by hand after every event is too much work.
+
+## How it works
+
+1. **Dump your notes** in any of four ways, or mix them:
+   - **Conversation transcript:** the text of your actual coffee chat or event conversation (paste one you have, or turn a recording into text with everyone's OK)
+   - **Typed notes**
+   - **Photos** of handwritten notes, business cards or name tags
+   - **Audio debrief:** talk for 1 to 5 minutes about who you met (recordings over 5 minutes are turned away before anything is sent for transcription)
+
+   Audio is always turned into text and then thrown away. Only the text is used.
+2. **Add the attendee list** (optional): paste it, upload a CSV, or upload a screenshot of the event email.
+3. **Get one card per person** with name, title, office, topics, personal details, and what they asked you to follow up about.
+4. **Confirm half-remembered names.** "Is 'Mike, NY' **Mike Chen** (Analyst) or **Michael Torres** (Associate)?" Tap the right one.
+5. **Fill gaps** in a short form. Leave anything blank you don't know.
+6. **Suggested emails** come from the firm's format (copied from the attendee list, or typed by you), always labeled **unverified**.
+7. **Get a short follow-up email for each person** (under 120 words) that mentions what you actually talked about, plus an optional **LinkedIn connection note** (under 200 characters). Edit, copy, or open it in your email app.
+   - **LinkedIn notes:** every contact also gets a LinkedIn connection note. It is always 200 characters or fewer (the app checks and trims it, so it never goes over LinkedIn's limit). Each email and note has a copy button.
+8. **My contacts:** every contact you save, sorted by company A to Z, then by seniority (Managing Director first, Analyst last). It's shown two ways: a **by-company view** with each person's name next to quick notes on what you talked about, and a **spreadsheet** that also shows which details each email referenced. Nothing is saved on a server: download it as a CSV, and load that CSV next time to pick up where you left off.
+
+## Tech stack
+
+| Part | Tool |
+|---|---|
+| App and UI | Python, [Streamlit](https://streamlit.io) |
+| Speech to text | OpenAI Whisper API (long recordings split into 10-minute pieces with ffmpeg) |
+| Reading photos, organizing notes, matching names, writing emails | Claude API (Anthropic), with structured outputs |
+| Usage counter | Google Sheets (via gspread) |
+| Hosting | Streamlit Community Cloud |
+
+## Privacy
+
+- Debrief only uses what you give it: your notes, photos and the attendee list you received. It never looks people up online.
+- There are no accounts. Your notes live in your browser session and disappear when you close the tab, unless you download the CSV.
+- To do its job, your notes are sent to Anthropic (Claude) and, for voice notes, OpenAI (Whisper). Neither uses API data to train its models by default.
+- **Conversation transcripts:** before turning a conversation into text, the app asks you to confirm you're part of the conversation or everyone agreed. Only capture conversations you're in, and ask first on calls with people in other states or at firms that don't allow recording. Debrief throws its copy of the audio away right after transcribing. Only the text is kept, in your session, unless you download it.
+- The usage counter stores only numbers (note sets, contacts, drafts, conversations and minutes transcribed). Never names, notes, emails or recordings.
+
+## Run it on your computer
+
+You need Python 3.10 or newer.
+
+```bash
+cd debrief
+python3.12 -m venv .venv          # make a private box for this project's packages
+source .venv/bin/activate         # step into it (do this every time you open a new terminal)
+pip install -r requirements.txt
+cp .env.example .env              # then open .env and paste in your keys
+streamlit run app.py
+```
+
+Click **"Try it with sample data"** to demo it with fake people.
+
+### Keys you need (in `.env`)
+
+| Name | Where to get it |
+|---|---|
+| `ANTHROPIC_API_KEY` | console.anthropic.com → API Keys. Set a monthly spend limit too |
+| `OPENAI_API_KEY` | platform.openai.com → API keys (only needed for voice notes) |
+| `APP_PASSCODE` | Make one up. Leave blank on your laptop to skip the passcode |
+| `COUNTER_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` | Optional, see below. Without them, counts go to a local file |
+
+### Usage counter in Google Sheets (so the numbers survive restarts)
+
+1. Create a blank Google Sheet. Its ID is the long part of the URL between `/d/` and `/edit`. Put it in `COUNTER_SHEET_ID`.
+2. Go to console.cloud.google.com, create a project, then search for **Google Sheets API** and click **Enable**.
+3. Go to **IAM & Admin → Service Accounts → Create service account** (any name, no roles needed).
+4. Open the service account → **Keys → Add key → JSON**. A file downloads.
+5. Share your Google Sheet with the service account's email (it looks like `name@project.iam.gserviceaccount.com`) as an **Editor**.
+6. Paste the entire contents of the JSON file, as one line, into `GOOGLE_SERVICE_ACCOUNT_JSON`.
+
+The sidebar says "Saved in: Google Sheet" when it works.
+
+## Deploy (Streamlit Community Cloud)
+
+1. Push this folder to a GitHub repo. `.env` is in `.gitignore`, so your keys stay off GitHub.
+2. At share.streamlit.io, click **Create app**, pick the repo, and set the main file to `app.py`.
+3. Under **Advanced settings**, choose Python 3.12 and paste your secrets in this format:
+
+```toml
+ANTHROPIC_API_KEY = "sk-ant-..."
+OPENAI_API_KEY = "sk-..."
+APP_PASSCODE = "pick-something"
+COUNTER_SHEET_ID = "1AbC..."
+GOOGLE_SERVICE_ACCOUNT_JSON = '''{"type": "service_account", ...the whole file...}'''
+```
+
+Streamlit turns these into environment variables, so the code reads them the same way it reads `.env`.
+
+## Use it like an app on your phone
+
+Once it's deployed, open your Streamlit link on your phone and add it to your home screen. It gets its own icon and opens full screen.
+
+- **iPhone (Safari):** tap the Share button (square with an arrow), then **Add to Home Screen**, then **Add**.
+- **Android (Chrome):** tap the ⋮ menu, then **Add to Home screen** (or **Install app**), then **Add**.
+
+The first time you record, your phone asks for microphone permission. Tap **Allow**.
+
+**Tip:** if you leave the app for a long time, your phone may reload it, which clears anything you haven't downloaded. Download **My contacts** after each event.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `app.py` | Everything you see and click: the debrief screens, My contacts and the menu |
+| `ai.py` | All Claude calls (organize notes, write drafts) + the email-pattern helper |
+| `transcribe.py` | Voice notes and recorded conversations → text (Whisper), any length |
+| `nav_menu.py` | The sidebar menu with the moving blue bracket (a small custom HTML/CSS/JavaScript component) |
+| `look.py` | The look: hover effects, the step tracker and the sidebar (colors and font are in `.streamlit/config.toml`) |
+| `tracker.py` | The "My contacts" spreadsheet: sorting by company and seniority, CSV save and load |
+| `counter.py` | The usage counter |
+| `icon.png`, `.streamlit/config.toml` | App icon, colors, and hiding developer menus |
+| `sample_data/` | A fake attendee list and a fake voice-style note for demos |

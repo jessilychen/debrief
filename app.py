@@ -1,0 +1,690 @@
+"""Debrief: turn messy firm-visit notes into contact cards and follow-up emails.
+
+Run it with:   streamlit run app.py
+
+The app moves through four screens ("stages"), saved in st.session_state.stage:
+  input   -> the student gives notes (type / talk / photos) and an attendee list
+  confirm -> "Did you mean Mike Chen or Michael Torres?" (skipped if not needed)
+  review  -> one card per person with a small form to fill gaps
+  drafts  -> one editable follow-up email per person + CSV download
+"""
+
+import csv
+import hmac
+import io
+import os
+import urllib.parse
+
+import streamlit as st
+from dotenv import load_dotenv
+
+load_dotenv()  # reads your .env file on your laptop (Streamlit Cloud uses Secrets instead)
+
+import ai
+import counter
+import look
+import tracker
+import transcribe
+
+st.set_page_config(page_title="Debrief", page_icon=os.path.join(os.path.dirname(__file__), "icon.png"))
+
+SAMPLE_FOLDER = os.path.join(os.path.dirname(__file__), "sample_data")
+CARD_FIELDS = ["name", "title", "office", "email", "follow_up"]
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+def load_sample(filename):
+    with open(os.path.join(SAMPLE_FOLDER, filename)) as f:
+        return f.read()
+
+
+def split_name(full_name):
+    """'Mike Chen' -> ('Mike', 'Chen'). 'Mike' -> ('Mike', '')."""
+    parts = full_name.split()
+    if not parts:
+        return "", ""
+    if len(parts) == 1:
+        return parts[0], ""
+    return parts[0], parts[-1]
+
+
+def lines_to_list(text):
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def contacts_to_csv(contacts, drafts=None):
+    """Build the CSV file text. drafts is an optional {contact index: draft dict}."""
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Name", "Title", "Office", "Firm", "Email", "Email status",
+                     "Topics", "Personal details", "Follow-up requested",
+                     "Draft subject", "Draft body", "LinkedIn note"])
+    for i, c in enumerate(contacts):
+        draft = (drafts or {}).get(i, {})
+        writer.writerow([c["name"], c["title"], c["office"], c["firm"], c["email"],
+                         c["email_status"], "; ".join(c["topics"]),
+                         "; ".join(c["personal_details"]), c["follow_up"],
+                         draft.get("subject", ""), draft.get("body", ""),
+                         draft.get("linkedin_note", "")])
+    return output.getvalue()
+
+
+def go_to(stage):
+    st.session_state.stage = stage
+    st.rerun()
+
+
+# ---------------------------------------------------------------------------
+# Passcode (protects your API credits on the public demo)
+# ---------------------------------------------------------------------------
+
+def require_passcode():
+    passcode = os.environ.get("APP_PASSCODE", "")
+    if not passcode or st.session_state.get("unlocked"):
+        return  # no passcode set (e.g. on your laptop), or already unlocked
+
+    st.title("Debrief")
+    entered = st.text_input("Enter the demo passcode", type="password")
+    if entered:
+        if hmac.compare_digest(entered, passcode):
+            st.session_state.unlocked = True
+            st.rerun()
+        else:
+            st.error("Wrong passcode.")
+    st.stop()  # don't draw the rest of the app
+
+
+# ---------------------------------------------------------------------------
+# Sidebar: usage numbers + start over
+# ---------------------------------------------------------------------------
+
+def show_sidebar(current_page):
+    with st.sidebar:
+        # The page menu (on computers; phones use the button row at the top
+        # of each page instead, because phones hide the sidebar).
+        look.brand()
+        saved_count = len(st.session_state.get("saved_contacts", []))
+        menu = [
+            ("Debrief", "New debrief", ":material/edit_note:"),
+            ("Contacts", f"My contacts  ·  {saved_count}" if saved_count else "My contacts", ":material/group:"),
+        ]
+        for name, label, icon in menu:
+            # The page you're on gets a key so look.py can fill it sky blue.
+            with st.container(key="nav_on" if name == current_page else f"nav_{name}"):
+                st.page_link(PAGES[name], label=label, icon=icon)
+
+        st.divider()
+        st.caption("USAGE SO FAR")
+        counts = counter.get_counts()
+        look.usage([
+            ("Note sets", counts["notes_processed"]),
+            ("Contacts", counts["contacts_created"]),
+            ("Drafts", counts["drafts_generated"]),
+            ("Conversations", counts["conversations_transcribed"]),
+            ("Audio minutes", counts["minutes_transcribed"]),
+        ])
+        st.caption(f"Saved in: {counter.where_saved()}")
+
+        st.divider()
+        if st.button("Start over"):
+            # Keep the passcode and "My contacts". Clear everything else.
+            unlocked = st.session_state.get("unlocked")
+            saved = st.session_state.get("saved_contacts", [])
+            st.session_state.clear()
+            st.session_state.unlocked = unlocked
+            st.session_state.saved_contacts = saved
+            st.rerun()
+        st.caption("Nothing is saved on a server. Download \"My contacts\" to keep it.")
+
+
+# ---------------------------------------------------------------------------
+# Stage 1: input
+# ---------------------------------------------------------------------------
+
+def show_input_stage():
+    st.write("Just left a firm visit? Dump everything you remember. "
+             "Get organized contacts and follow-up emails back.")
+
+    # This button must come BEFORE the boxes it fills in (a Streamlit rule).
+    if st.button("Try it with sample data (fake people)"):
+        st.session_state.debrief = load_sample("voice_note.txt")
+        st.session_state.attendees_text = load_sample("attendees.csv")
+        st.session_state.event_name = "Kestrel Partners info session at UNC"
+
+    st.text_input("Event", key="event_name",
+                  placeholder="e.g. Jefferies info session at UNC")
+    col1, col2 = st.columns(2)
+    col1.text_input("Your name (for the sign-off)", key="student_name")
+    col2.text_input("About you, one line (optional)", key="student_blurb",
+                    placeholder="e.g. UNC sophomore, Kenan-Flagler, interested in IB")
+
+    # ---- Notes: four ways in, use any mix ----
+    st.header("1. Your notes")
+    st.caption("**Transcript** of a conversation · **Typed** notes · **Photos** of "
+               "handwritten notes · spoken **Debrief**. Use any one, or mix them. Audio is "
+               "turned into text and then thrown away. Only the text is ever used.")
+
+    tab_convo, tab_type, tab_photo, tab_debrief = st.tabs(
+        ["🎧 Transcript", "⌨️ Typed", "📷 Photos", "🎙️ Debrief"])
+
+    with tab_convo:
+        show_conversation_tab()
+
+    with tab_type:
+        st.text_area("Typed notes", key="notes", height=220,
+                     placeholder="Sarah, VP Charlotte, UNC alum, golf, email her re: summer "
+                                 "program. Mike, NY analyst, M&A...")
+
+    with tab_photo:
+        note_photos = st.file_uploader(
+            "Photos of handwritten notes, business cards or name tags",
+            type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True)
+
+    with tab_debrief:
+        st.write("Walk out of the event and talk for **1 to 5 minutes** about who you met: "
+                 "names, titles, offices, what you talked about, and anything they asked "
+                 "you to follow up on.")
+        audio_to_text("debrief", "Record your debrief (up to 5 minutes)", max_minutes=5)
+        st.text_area("Your debrief as text (fix any mistakes)", key="debrief", height=220,
+                     placeholder="Talked to Sarah, VP in Charlotte, UNC alum, likes golf, "
+                                 "said to email her about the summer program. Then Mike...")
+
+    # ---- Attendee list ----
+    st.header("2. Attendee list (optional, but helps a lot)")
+    st.caption("Paste it, upload a CSV, or upload a screenshot of the event email.")
+    st.text_area("Paste the list", key="attendees_text", height=120)
+    attendee_file = st.file_uploader("...or upload a CSV / text file", type=["csv", "txt"])
+    attendee_photos = st.file_uploader("...or upload screenshots",
+                                       type=["png", "jpg", "jpeg", "webp"],
+                                       accept_multiple_files=True)
+
+    # ---- Go ----
+    if st.button("Organize my notes", type="primary"):
+        notes = st.session_state.get("notes", "")
+        debrief = st.session_state.get("debrief", "")
+        if debrief.strip():
+            notes = (notes + "\n\nMY SPOKEN DEBRIEF:\n" + debrief).strip()
+        attendee_text = st.session_state.get("attendees_text", "")
+        if attendee_file:
+            attendee_text += "\n" + attendee_file.getvalue().decode("utf-8", errors="ignore")
+
+        transcript = st.session_state.get("transcript", "")
+
+        if not notes.strip() and not note_photos and not transcript.strip():
+            st.warning("Add some notes first: a transcript, typed notes, a photo, or an audio debrief.")
+            return
+
+        try:
+            with st.spinner("Reading your notes and sorting out who's who..."):
+                result = ai.organize_notes(notes, note_photos or [], attendee_text,
+                                           attendee_photos or [], transcript)
+        except Exception as error:
+            st.error(f"Something went wrong: {error}")
+            return
+
+        if not result.contacts:
+            st.warning("I couldn't find any people in those notes. Try adding names.")
+            return
+
+        counter.add("notes_processed", 1)
+        counter.add("contacts_created", len(result.contacts))
+
+        # Save everything we need later. Widget values disappear when we change
+        # screens, so we copy them into our own session_state keys here.
+        st.session_state.contacts = [c.model_dump() for c in result.contacts]
+        st.session_state.firm = result.firm
+        st.session_state.email_pattern = result.email_pattern
+        st.session_state.pattern_from_list = bool(result.email_pattern)
+        st.session_state.info = {
+            "event_name": st.session_state.get("event_name", ""),
+            "student_name": st.session_state.get("student_name", ""),
+            "student_blurb": st.session_state.get("student_blurb", ""),
+        }
+
+        needs_asking = any(c["needs_confirmation"] and c["possible_matches"]
+                           for c in st.session_state.contacts)
+        go_to("confirm" if needs_asking else "review")
+
+
+def audio_to_text(target_key, record_label, allow_upload=False, disabled=False,
+                  is_conversation=False, max_minutes=None):
+    """Record (or upload) audio, turn it into text, then throw the audio away.
+
+    The text is added to the text box whose key is target_key. The text box
+    must be drawn AFTER this function runs (a Streamlit rule).
+    """
+    # Each time we finish, we bump this number. New widget keys = empty widgets,
+    # so the audio disappears from the page once it's been turned into text.
+    round_number = st.session_state.get(f"{target_key}_round", 0)
+
+    message = st.session_state.pop(f"{target_key}_message", None)
+    if message:
+        st.success(message)
+
+    recording = st.audio_input(record_label, key=f"{target_key}_mic_{round_number}",
+                               disabled=disabled)
+    if allow_upload:
+        uploaded = st.file_uploader(
+            "...or upload an audio file from your phone (any length)",
+            type=["m4a", "mp3", "wav", "mp4", "aac", "ogg", "webm", "mov"],
+            key=f"{target_key}_file_{round_number}", disabled=disabled)
+        recording = uploaded or recording
+
+    if recording and not disabled and st.button("Turn audio into text",
+                                                key=f"{target_key}_go"):
+        try:
+            with st.spinner("Transcribing... about 1 minute per 10 minutes of audio."):
+                text, minutes = transcribe.transcribe(recording, max_minutes=max_minutes)
+        except transcribe.TooLongError as error:
+            st.warning(f"{error} Record a shorter debrief, or paste longer notes in the "
+                       "Typed tab. Nothing was sent for transcription.")
+            return
+        except Exception as error:
+            st.error(f"Couldn't transcribe the audio: {error}")
+            return
+        if not text:
+            st.warning("I couldn't hear any words in that audio.")
+            return
+
+        old_text = st.session_state.get(target_key, "")
+        st.session_state[target_key] = (old_text + "\n\n" + text).strip()
+        if is_conversation:
+            counter.add("conversations_transcribed", 1)
+            counter.add("minutes_transcribed", minutes)
+
+        st.session_state[f"{target_key}_round"] = round_number + 1
+        st.session_state[f"{target_key}_message"] = (
+            "Done. The audio has been thrown away. Only the text below is kept.")
+        st.rerun()
+
+
+def show_conversation_tab():
+    """A transcript of an actual conversation (coffee chat or firm event)."""
+    st.write("Use the text of your actual conversation (a coffee chat, or a whole firm "
+             "event). Debrief pulls the useful details out of it.")
+    st.write("**Already have a transcript?** For example, from your phone's voice memo app? "
+             "Paste it in the box below.")
+    st.write("**Have a recording?** Turn it into text here. The audio is thrown away right "
+             "after, and only the text is used.")
+
+    st.caption("Only capture conversations you're part of. On calls with people in other "
+               "states, or at firms that don't allow recording, ask first.")
+    consent = st.checkbox("I'm part of this conversation, or everyone agreed.",
+                          key="recording_consent")
+
+    audio_to_text("transcript", "Record here", allow_upload=True, disabled=not consent,
+                  is_conversation=True)
+
+    st.text_area("Conversation transcript (fix mistakes or delete parts you don't want used)",
+                 key="transcript", height=220)
+    if st.session_state.get("transcript"):
+        st.download_button("Download transcript (.txt)", data=st.session_state.transcript,
+                           file_name="conversation_transcript.txt", mime="text/plain")
+
+
+# ---------------------------------------------------------------------------
+# Stage 2: confirm partial names against the attendee list
+# ---------------------------------------------------------------------------
+
+def match_label(match):
+    details = ", ".join(part for part in [match["title"], match["office"]] if part)
+    return f"{match['name']} ({details})" if details else match["name"]
+
+
+def show_confirm_stage():
+    st.write("Some names in your notes could be more than one person on the attendee list.")
+
+    contacts = st.session_state.contacts
+    none_option = "None of these (keep what I wrote)"
+
+    for i, c in enumerate(contacts):
+        if not (c["needs_confirmation"] and c["possible_matches"]):
+            continue
+        hint = ", ".join(part for part in [c["name"], c["title"], c["office"]] if part)
+        options = [match_label(m) for m in c["possible_matches"]] + [none_option]
+        st.radio(f"**\"{hint}\"** is...", options, key=f"match_{i}")
+
+    if st.button("Confirm", type="primary"):
+        for i, c in enumerate(contacts):
+            if not (c["needs_confirmation"] and c["possible_matches"]):
+                continue
+            options = [match_label(m) for m in c["possible_matches"]]
+            choice = st.session_state[f"match_{i}"]
+            if choice in options:
+                match = c["possible_matches"][options.index(choice)]
+                # The attendee list is the trusted source for name and title.
+                c["name"] = match["name"]
+                c["first_name"], c["last_name"] = split_name(match["name"])
+                c["title"] = match["title"] or c["title"]
+                c["office"] = c["office"] or match["office"]
+                c["email"] = c["email"] or match["email"]
+            c["needs_confirmation"] = False
+        go_to("review")
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: review cards and fill gaps
+# ---------------------------------------------------------------------------
+
+def collect_cards(pattern):
+    """Read everything the student typed into the cards and return clean contacts."""
+    contacts = []
+    for i, original in enumerate(st.session_state.contacts):
+        if st.session_state.get(f"remove_{i}"):
+            continue
+        c = dict(original)
+        for field in CARD_FIELDS:
+            c[field] = st.session_state[f"{field}_{i}"].strip()
+        c["topics"] = lines_to_list(st.session_state[f"topics_{i}"])
+        c["personal_details"] = lines_to_list(st.session_state[f"personal_{i}"])
+        c["first_name"], c["last_name"] = split_name(c["name"])
+        c["firm"] = c["firm"] or st.session_state.firm
+
+        guess = ai.guess_email(pattern, c["first_name"], c["last_name"])
+        if c["email"] and c["email"] == original.get("guessed_email"):
+            c["email_status"] = "UNVERIFIED guess, double check"
+        elif c["email"]:
+            c["email_status"] = "from notes / attendee list"
+        elif guess:
+            c["email"] = guess
+            c["email_status"] = "UNVERIFIED guess, double check"
+        else:
+            c["email_status"] = "unknown"
+        c["guessed_email"] = guess
+        contacts.append(c)
+    return contacts
+
+
+def show_review_stage():
+    st.write("Check each card. Fill in anything you remember. "
+             "**Leave a box blank if you don't know**, that's fine.")
+
+    pattern = st.text_input(
+        "Firm email pattern", value=st.session_state.email_pattern,
+        help="Use the words first, last, f (first initial) and l (last initial). "
+             "Example: first.last@firm.com")
+    if st.session_state.pattern_from_list:
+        st.caption("Pattern copied from an email on your attendee list.")
+    else:
+        st.caption("Know the firm's email format? Type it above (e.g. first.last@firm.com) "
+                   "to get suggested emails. Suggestions are always marked unverified.")
+
+    for i, c in enumerate(st.session_state.contacts):
+        with st.container(border=True, key=f"card_review_{i}"):
+            st.subheader(c["name"] or "Unknown person")
+
+            col1, col2 = st.columns(2)
+            name = col1.text_input("Full name", value=c["name"], key=f"name_{i}")
+            col2.text_input("Title", value=c["title"], key=f"title_{i}",
+                            placeholder="Did they mention their title?")
+            col1.text_input("Office", value=c["office"], key=f"office_{i}",
+                            placeholder="Which city?")
+            email = col2.text_input("Email", value=c["email"], key=f"email_{i}",
+                                    placeholder="Did they give you their email?")
+
+            first, last = split_name(name)
+            guess = ai.guess_email(pattern, first, last)
+            if not email.strip() and guess:
+                st.warning(f"Suggested email: **{guess}**. Unverified, double check before sending.")
+            elif not email.strip() and not last:
+                st.caption("Add their last name to get a suggested email.")
+
+            st.text_input("What did they ask you to follow up about?",
+                          value=c["follow_up"], key=f"follow_up_{i}")
+            col3, col4 = st.columns(2)
+            col3.text_area("Topics discussed (one per line)",
+                           value="\n".join(c["topics"]), key=f"topics_{i}")
+            col4.text_area("Personal details (one per line)",
+                           value="\n".join(c["personal_details"]), key=f"personal_{i}")
+            st.checkbox("Remove this card", key=f"remove_{i}")
+
+    st.caption("Debrief will write a follow-up email and a LinkedIn connection note "
+               "(under 200 characters) for each person.")
+
+    col_a, col_b = st.columns(2)
+    if col_a.button("Write emails + LinkedIn notes", type="primary"):
+        contacts = collect_cards(pattern)
+        if not contacts:
+            st.warning("No cards left.")
+            return
+        info = st.session_state.info
+        try:
+            with st.spinner("Writing your follow-ups..."):
+                result = ai.draft_emails(
+                    contacts, info["student_name"], info["student_blurb"], info["event_name"])
+        except Exception as error:
+            st.error(f"Something went wrong: {error}")
+            return
+
+        drafts = {}
+        for d in result.drafts:
+            index = d.contact_number - 1
+            if 0 <= index < len(contacts):
+                drafts[index] = {"subject": d.subject, "body": d.body,
+                                 "details_used": d.details_used,
+                                 "linkedin_note": d.linkedin_note}
+        counter.add("drafts_generated", len(drafts))
+
+        # Save every contact to "My contacts" (updates anyone already saved).
+        new_rows = [tracker.make_row(c, drafts.get(i, {}), info["event_name"])
+                    for i, c in enumerate(contacts)]
+        tracker.add_rows(st.session_state.setdefault("saved_contacts", []), new_rows)
+
+        st.session_state.contacts = contacts
+        st.session_state.email_pattern = pattern
+        st.session_state.drafts = drafts
+        go_to("drafts")
+
+    col_b.download_button("Download contacts (CSV)",
+                          data=contacts_to_csv(collect_cards(pattern)),
+                          file_name="contacts.csv", mime="text/csv")
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: drafts
+# ---------------------------------------------------------------------------
+
+def show_drafts_stage():
+    st.write("Each person gets an email and a LinkedIn connection note. Use the copy button "
+             "in the corner of each box. Send within 24 hours if you can.")
+
+    contacts = st.session_state.contacts
+    drafts = st.session_state.drafts
+
+    for i, c in enumerate(contacts):
+        if i not in drafts:
+            continue
+        # Your edits (from the "Edit" box below) are kept under these keys.
+        subject = st.session_state.get(f"subject_{i}", drafts[i]["subject"])
+        body = st.session_state.get(f"body_{i}", drafts[i]["body"])
+        note = st.session_state.get(f"linkedin_{i}", drafts[i].get("linkedin_note", ""))
+        drafts[i].update(subject=subject, body=body, linkedin_note=note)  # keep edits for the CSV
+
+        with st.container(border=True, key=f"card_draft_{i}"):
+            st.subheader(c["name"] or "Unknown person")
+            details = " · ".join(part for part in [c["title"], c["office"]] if part)
+            if details:
+                st.caption(details)
+
+            if c["email"] and c["email_status"].startswith("UNVERIFIED"):
+                st.warning(f"To: {c['email']} (unverified guess, double check)")
+            elif c["email"]:
+                st.write(f"To: {c['email']}")
+            else:
+                st.info("No email yet. Ask a friend, check the event email, or find it another way.")
+
+            col_email, col_linkedin = st.columns([3, 2], gap="medium")
+            with col_email:
+                st.markdown("**Email**")
+                st.caption("Subject")
+                st.code(subject, language=None, wrap_lines=True)
+                st.caption(f"Message · {len(body.split())} words")
+                st.code(body, language=None, wrap_lines=True)
+                if c["email"]:
+                    link = (f"mailto:{c['email']}?subject={urllib.parse.quote(subject)}"
+                            f"&body={urllib.parse.quote(body)}")
+                    st.link_button("Open in my email app", link)
+            with col_linkedin:
+                st.markdown("**LinkedIn note**")
+                st.caption(f"Connection request · {len(note)} / {ai.LINKEDIN_LIMIT} characters")
+                st.code(note, language=None, wrap_lines=True)
+
+            with st.expander("Edit"):
+                st.text_input("Subject", value=subject, key=f"subject_{i}")
+                st.text_area("Email", value=body, key=f"body_{i}", height=230)
+                # max_chars stops you from typing past LinkedIn's limit.
+                st.text_area("LinkedIn note", value=note, key=f"linkedin_{i}", height=90,
+                             max_chars=ai.LINKEDIN_LIMIT)
+
+    st.divider()
+    col_a, col_b = st.columns(2)
+    col_a.download_button("Download contacts + drafts (CSV)",
+                          data=contacts_to_csv(contacts, drafts),
+                          file_name="contacts.csv", mime="text/csv", type="primary")
+    if col_b.button("← Back to contacts"):
+        go_to("review")
+
+
+# ---------------------------------------------------------------------------
+# "My contacts" page: every saved contact as one spreadsheet
+# ---------------------------------------------------------------------------
+
+def quick_notes(row):
+    """The handful of things worth remembering about someone, as short bullets."""
+    notes = []
+    for column in ["Topics discussed", "Personal details"]:
+        notes += [part.strip() for part in row[column].split(";") if part.strip()]
+    if row["Follow-up requested"]:
+        notes.append(f"**Follow up:** {row['Follow-up requested']}")
+    return notes
+
+
+def show_contacts_page():
+    page_menu("Contacts")
+    st.title("My contacts")
+    st.write("Everyone you've saved, sorted by company (A to Z), then by seniority "
+             "(Managing Director first, Analyst last).")
+
+    saved = st.session_state.setdefault("saved_contacts", [])
+
+    # Pick up where you left off: load a tracker CSV you downloaded before.
+    with st.expander("Load my saved contacts (CSV from last time)"):
+        old_file = st.file_uploader("Your My-contacts CSV", type=["csv"], key="tracker_file")
+        if old_file and st.button("Add to My contacts"):
+            old_rows = tracker.from_csv(old_file.getvalue().decode("utf-8", errors="ignore"))
+            # Existing rows first, so anything from today replaces the old copy.
+            st.session_state.saved_contacts = tracker.add_rows(old_rows, saved)
+            st.rerun()
+
+    # Sample data: a full fall recruiting season of fake people, so you can see
+    # what this page looks like once it fills up.
+    sample_rows = tracker.from_csv(load_sample("my_contacts_sample.csv"))
+    sample_keys = {(r["Name"], r["Company"]) for r in sample_rows}
+    has_sample = any((r["Name"], r["Company"]) in sample_keys for r in saved)
+
+    if not saved:
+        st.info("No contacts yet. Do a debrief and write your follow-up emails, and "
+                "everyone you met shows up here.")
+    if not has_sample and st.button("Show sample contacts (a full season, fake people)"):
+        st.session_state.saved_contacts = tracker.add_rows(saved, sample_rows)
+        st.rerun()
+    if has_sample and st.button("Remove sample contacts"):
+        st.session_state.saved_contacts = [r for r in saved
+                                           if (r["Name"], r["Company"]) not in sample_keys]
+        st.rerun()
+    if not saved:
+        return
+
+    rows = tracker.sorted_rows(saved)
+    companies = sorted({row["Company"] or "Unknown company" for row in rows}, key=str.lower)
+    st.caption(f"{len(rows)} contact{'s' * (len(rows) != 1)} at "
+               f"{len(companies)} compan{'ies' if len(companies) != 1 else 'y'}")
+
+    # ---- Quick view: names + quick notes, grouped by company ----
+    st.subheader("By company")
+    current_company = None
+    for n, row in enumerate(rows):  # already sorted: company A to Z, then most senior first
+        company = row["Company"] or "Unknown company"
+        if company != current_company:
+            st.markdown(f"#### {company}")
+            current_company = company
+        with st.container(border=True, key=f"card_saved_{n}"):
+            col_name, col_notes = st.columns([1, 2])
+            col_name.markdown(f"**{row['Name'] or 'Unknown'}**")
+            col_name.caption(" · ".join(part for part in [row["Title"], row["Office"]] if part))
+            notes = quick_notes(row)
+            col_notes.markdown("\n".join(f"- {note}" for note in notes) if notes
+                               else "_No notes yet_")
+
+    # ---- Spreadsheet ----
+    st.subheader("Spreadsheet")
+    st.dataframe(rows, column_order=tracker.COLUMNS, hide_index=True,
+                 width="stretch")
+
+    st.download_button("Download My contacts (CSV)", data=tracker.to_csv(saved),
+                       file_name="my_contacts.csv", mime="text/csv", type="primary")
+    st.caption("Nothing is saved on a server. Download this file to keep your contacts, "
+               "and load it here next time.")
+
+
+# ---------------------------------------------------------------------------
+# Menu at the top of every page (the sidebar is hidden on phones)
+# ---------------------------------------------------------------------------
+
+def page_menu(current):
+    """Two buttons: Debrief / Contacts. current = the page we're on."""
+    saved_count = len(st.session_state.get("saved_contacts", []))
+    labels = {"Contacts": f"Contacts ({saved_count})"}
+    # The "top_menu" key lets the CSS below hide this row on wide screens,
+    # where the sidebar menu is showing.
+    with st.container(key="top_menu"):
+        choice = st.segmented_control("Menu", list(PAGES), default=current,
+                                      format_func=lambda name: labels.get(name, name),
+                                      label_visibility="collapsed", key=f"menu_{current}")
+    if choice and choice != current:
+        st.switch_page(PAGES[choice])  # switch_page keeps your session (a link would not)
+
+
+# ---------------------------------------------------------------------------
+# Main: pick which screen to show
+# ---------------------------------------------------------------------------
+
+def debrief_page():
+    page_menu("Debrief")
+    stage = st.session_state.get("stage", "input")
+    step = {"input": 0, "confirm": 1, "review": 2}.get(stage, 3)
+    look.eyebrow(f"Event debrief · step {step + 1} of 4")
+    st.title(["New debrief", "Who did you mean?", "Your contacts", "Your follow-ups"][step])
+    look.steps(step)
+    if stage == "input":
+        show_input_stage()
+    elif stage == "confirm":
+        show_confirm_stage()
+    elif stage == "review":
+        show_review_stage()
+    else:
+        show_drafts_stage()
+
+
+require_passcode()
+
+PAGES = {
+    "Debrief": st.Page(debrief_page, title="New debrief", icon=":material/edit_note:", default=True),
+    "Contacts": st.Page(show_contacts_page, title="My contacts", icon=":material/group:",
+                        url_path="contacts"),
+}
+# We draw our own menu (page_menu below) so it's easy to tap on a phone.
+page = st.navigation(list(PAGES.values()), position="hidden")
+current_page = next(name for name, p in PAGES.items() if p.title == page.title)
+
+# Wide screens (computers): use the sidebar menu and hide the button row.
+st.markdown("""<style>
+@media (min-width: 768px) { .st-key-top_menu { display: none; } }
+</style>""", unsafe_allow_html=True)
+
+look.apply()
+show_sidebar(current_page)
+page.run()
