@@ -98,7 +98,7 @@ def require_passcode():
 
 
 # ---------------------------------------------------------------------------
-# Sidebar: usage numbers + start over
+# Sidebar: page menu + start over
 # ---------------------------------------------------------------------------
 
 def show_sidebar(current_page):
@@ -117,25 +117,14 @@ def show_sidebar(current_page):
                 st.page_link(PAGES[name], label=label, icon=icon)
 
         st.divider()
-        st.caption("USAGE SO FAR")
-        counts = counter.get_counts()
-        look.usage([
-            ("Note sets", counts["notes_processed"]),
-            ("Contacts", counts["contacts_created"]),
-            ("Drafts", counts["drafts_generated"]),
-            ("Conversations", counts["conversations_transcribed"]),
-            ("Audio minutes", counts["minutes_transcribed"]),
-        ])
-        st.caption(f"Saved in: {counter.where_saved()}")
-
-        st.divider()
         if st.button("Start over"):
-            # Keep the passcode and "My contacts". Clear everything else.
-            unlocked = st.session_state.get("unlocked")
-            saved = st.session_state.get("saved_contacts", [])
+            # Keep the passcode, "My contacts" and the "already counted" flags
+            # (so starting over doesn't count you as a new visitor). Clear the rest.
+            keep = {key: st.session_state[key] for key in
+                    ["unlocked", "saved_contacts", "visit_counted", "debrief_counted", "admin"]
+                    if key in st.session_state}
             st.session_state.clear()
-            st.session_state.unlocked = unlocked
-            st.session_state.saved_contacts = saved
+            st.session_state.update(keep)
             st.rerun()
         st.caption("Nothing is saved on a server. Download \"My contacts\" to keep it.")
 
@@ -230,6 +219,9 @@ def show_input_stage():
             return
 
         counter.add("notes_processed", 1)
+        if not st.session_state.get("debrief_counted"):
+            st.session_state.debrief_counted = True
+            counter.add("people_debriefed", 1)
         counter.add("contacts_created", len(result.contacts))
 
         # Save everything we need later. Widget values disappear when we change
@@ -631,6 +623,59 @@ def show_contacts_page():
 
 
 # ---------------------------------------------------------------------------
+# Admin page: usage numbers, only for you (not in the menu, needs ADMIN_PASSCODE)
+# ---------------------------------------------------------------------------
+
+def show_admin_page():
+    st.title("Admin")
+    admin_passcode = os.environ.get("ADMIN_PASSCODE", "")
+    if not admin_passcode:
+        st.info("The admin page is off. Add ADMIN_PASSCODE to your Streamlit secrets "
+                "(or your .env file on your laptop) to turn it on.")
+        return
+    if not st.session_state.get("admin"):
+        entered = st.text_input("Admin passcode", type="password")
+        if entered:
+            if hmac.compare_digest(entered, admin_passcode):
+                st.session_state.admin = True
+                st.rerun()
+            else:
+                st.error("Wrong passcode.")
+        return
+
+    st.caption("Only you can see this page. It isn't in the menu: open it by adding "
+               "/admin to the app's address.")
+    counts = counter.get_counts()
+    col1, col2, col3 = st.columns(3)
+    col1.metric("People who ran a debrief", counts["people_debriefed"])
+    col2.metric("Contacts captured", counts["contacts_created"])
+    col3.metric("Visits", counts["visits"])
+    col4, col5, col6, col7 = st.columns(4)
+    col4.metric("Note sets", counts["notes_processed"])
+    col5.metric("Drafts written", counts["drafts_generated"])
+    col6.metric("Conversations", counts["conversations_transcribed"])
+    col7.metric("Audio minutes", counts["minutes_transcribed"])
+
+    st.caption("Visits = new browser sessions. People who ran a debrief = sessions that "
+               "organized at least one set of notes. With no accounts, one person on two "
+               "devices counts twice, so treat these as close estimates.")
+    if counter.where_saved().startswith("local"):
+        st.warning("These numbers are in a local file, which Streamlit Cloud wipes when the "
+                   "app restarts. Set up the Google Sheet counter (see the README) to keep "
+                   "numbers you can put on a resume.")
+    else:
+        st.caption("Saved in your Google Sheet, so they survive restarts.")
+
+    col_a, col_b = st.columns(2)
+    if col_a.button("Refresh numbers"):
+        counter.get_counts.clear()
+        st.rerun()
+    if col_b.button("Log out of admin"):
+        st.session_state.admin = False
+        st.rerun()
+
+
+# ---------------------------------------------------------------------------
 # Menu at the top of every page (the sidebar is hidden on phones)
 # ---------------------------------------------------------------------------
 
@@ -641,7 +686,7 @@ def page_menu(current):
     # The "top_menu" key lets the CSS below hide this row on wide screens,
     # where the sidebar menu is showing.
     with st.container(key="top_menu"):
-        choice = st.segmented_control("Menu", list(PAGES), default=current,
+        choice = st.segmented_control("Menu", ["Debrief", "Contacts"], default=current,
                                       format_func=lambda name: labels.get(name, name),
                                       label_visibility="collapsed", key=f"menu_{current}")
     if choice and choice != current:
@@ -675,6 +720,8 @@ PAGES = {
     "Debrief": st.Page(debrief_page, title="New debrief", icon=":material/edit_note:", default=True),
     "Contacts": st.Page(show_contacts_page, title="My contacts", icon=":material/group:",
                         url_path="contacts"),
+    # Hidden: not in any menu. Open it at <app address>/admin.
+    "Admin": st.Page(show_admin_page, title="Admin", icon=":material/lock:", url_path="admin"),
 }
 # We draw our own menu (page_menu below) so it's easy to tap on a phone.
 page = st.navigation(list(PAGES.values()), position="hidden")
@@ -684,6 +731,11 @@ current_page = next(name for name, p in PAGES.items() if p.title == page.title)
 st.markdown("""<style>
 @media (min-width: 768px) { .st-key-top_menu { display: none; } }
 </style>""", unsafe_allow_html=True)
+
+# Count each new browser session once, as one "visit" (admin visits don't count).
+if current_page != "Admin" and not st.session_state.get("visit_counted"):
+    st.session_state.visit_counted = True
+    counter.add("visits", 1)
 
 look.apply()
 show_sidebar(current_page)

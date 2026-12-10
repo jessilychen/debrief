@@ -45,7 +45,7 @@ At firm visits (say, a bank visiting UNC), students talk to 10+ bankers back to 
 - There are no accounts. Your notes live in your browser session and disappear when you close the tab, unless you download the CSV.
 - To do its job, your notes are sent to Anthropic (Claude) and, for voice notes, OpenAI (Whisper). Neither uses API data to train its models by default.
 - **Conversation transcripts:** before turning a conversation into text, the app asks you to confirm you're part of the conversation or everyone agreed. Only capture conversations you're in, and ask first on calls with people in other states or at firms that don't allow recording. Debrief throws its copy of the audio away right after transcribing. Only the text is kept, in your session, unless you download it.
-- The usage counter stores only numbers (note sets, contacts, drafts, conversations and minutes transcribed). Never names, notes, emails or recordings.
+- The usage counter stores only numbers (visits, people who ran a debrief, note sets, contacts, drafts, conversations and minutes transcribed). Never names, notes, emails or recordings. The numbers are private: they show only on a hidden admin page (the app's address + `/admin`) behind `ADMIN_PASSCODE`.
 
 ## Run it on your computer
 
@@ -69,6 +69,7 @@ Click **"Try it with sample data"** to demo it with fake people.
 | `ANTHROPIC_API_KEY` | console.anthropic.com → API Keys. Set a monthly spend limit too |
 | `OPENAI_API_KEY` | platform.openai.com → API keys (only needed for voice notes) |
 | `APP_PASSCODE` | Make one up. Leave blank on your laptop to skip the passcode |
+| `ADMIN_PASSCODE` | A different one, just for you. Turns on the hidden admin page with your usage numbers (app address + `/admin`) |
 | `COUNTER_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` | Optional, see below. Without them, counts go to a local file |
 
 ### Usage counter in Google Sheets (so the numbers survive restarts)
@@ -92,6 +93,7 @@ The sidebar says "Saved in: Google Sheet" when it works.
 ANTHROPIC_API_KEY = "sk-ant-..."
 OPENAI_API_KEY = "sk-..."
 APP_PASSCODE = "pick-something"
+ADMIN_PASSCODE = "a-different-one-for-you"
 COUNTER_SHEET_ID = "1AbC..."
 GOOGLE_SERVICE_ACCOUNT_JSON = '''{"type": "service_account", ...the whole file...}'''
 ```
@@ -119,6 +121,6 @@ The first time you record, your phone asks for microphone permission. Tap **Allo
 | `nav_menu.py` | The sidebar menu with the moving blue bracket (a small custom HTML/CSS/JavaScript component) |
 | `look.py` | The look: hover effects, the step tracker and the sidebar (colors and font are in `.streamlit/config.toml`) |
 | `tracker.py` | The "My contacts" spreadsheet: sorting by company and seniority, CSV save and load |
-| `counter.py` | The usage counter |
+| `counter.py` | The usage counter (shown only on the hidden admin page) |
 | `icon.png`, `.streamlit/config.toml` | App icon, colors, and hiding developer menus |
 | `sample_data/` | A fake attendee list and a fake voice-style note for demos |

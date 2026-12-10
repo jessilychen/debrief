@@ -1,8 +1,13 @@
 """Usage counter for your resume numbers.
 
 It stores ONLY numbers (never notes, names, emails or recordings):
-  notes_processed, contacts_created, drafts_generated,
-  conversations_transcribed, minutes_transcribed
+  visits, people_debriefed, notes_processed, contacts_created,
+  drafts_generated, conversations_transcribed, minutes_transcribed
+
+"visits" = new browser sessions. "people_debriefed" = sessions that organized
+at least one set of notes. There are no accounts, so one person on two
+devices counts twice; these are close estimates of people, not exact.
+Only you can see the numbers, on the hidden admin page (app address + /admin).
 
 Where the numbers live:
   - In a Google Sheet, if GOOGLE_SERVICE_ACCOUNT_JSON and COUNTER_SHEET_ID are set.
@@ -19,8 +24,8 @@ import os
 
 import streamlit as st
 
-COUNTER_NAMES = ["notes_processed", "contacts_created", "drafts_generated",
-                 "conversations_transcribed", "minutes_transcribed"]
+COUNTER_NAMES = ["visits", "people_debriefed", "notes_processed", "contacts_created",
+                 "drafts_generated", "conversations_transcribed", "minutes_transcribed"]
 LOCAL_FILE = "usage_counts.json"
 
 
@@ -94,4 +99,4 @@ def add(name, amount=1):
     except Exception as error:
         print(f"Counter: could not save ({error})")
 
-    get_counts.clear()  # so the sidebar shows the new number right away
+    get_counts.clear()  # so the admin page shows the new number right away

@@ -1,8 +1,7 @@
 """The "Carolina" look: sky blue + navy, Outfit font, quiet hover effects.
 
 Colors and the font live in .streamlit/config.toml. This file adds the few
-things config.toml can't do: hover effects, the step tracker, and the small
-usage list in the sidebar.
+things config.toml can't do: hover effects, and the step tracker.
 """
 
 import streamlit as st
@@ -64,12 +63,9 @@ CSS = f"""
 
 /* Less empty space above the page title. */
 [data-testid="stMainBlockContainer"] {{ padding-top: 3rem; }}
-.debrief-usage {{ margin-bottom: 6px; }}
+
 
 .debrief-brand {{ font: 700 22px Outfit, sans-serif; color: #FFFFFF; padding: 4px 10px 10px; }}
-.debrief-usage {{ display: flex; flex-direction: column; gap: 7px; font-size: 13px; color: #C9D6E8; padding: 0 10px; }}
-.debrief-usage div {{ display: flex; justify-content: space-between; gap: 12px; }}
-.debrief-usage b {{ color: #FFFFFF; font-weight: 600; font-variant-numeric: tabular-nums; }}
 
 /* Page header + step tracker */
 .debrief-eyebrow {{ font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: {SKY_TEXT}; margin-bottom: -8px; }}
@@ -120,9 +116,3 @@ def steps(current):
 
 def brand():
     st.markdown('<div class="debrief-brand">Debrief</div>', unsafe_allow_html=True)
-
-
-def usage(rows):
-    """Compact list of usage numbers for the sidebar. rows = [(label, number), ...]"""
-    inner = "".join(f"<div><span>{label}</span><b>{value}</b></div>" for label, value in rows)
-    st.markdown(f'<div class="debrief-usage">{inner}</div>', unsafe_allow_html=True)
