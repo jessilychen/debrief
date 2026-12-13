@@ -3,7 +3,8 @@
 Run it with:   streamlit run app.py
 
 The app moves through four screens ("stages"), saved in st.session_state.stage:
-  input   -> the student gives notes (type / talk / photos) and an attendee list
+  input   -> four short questions, one at a time: event, how to add notes,
+             the notes themselves, attendee list
   confirm -> "Did you mean Mike Chen or Michael Torres?" (skipped if not needed)
   review  -> one card per person with a small form to fill gaps
   drafts  -> one editable follow-up email per person + CSV download
@@ -133,112 +134,227 @@ def show_sidebar(current_page):
 # Stage 1: input
 # ---------------------------------------------------------------------------
 
+# The notes step is four short questions, shown one at a time ("spotlight").
+# Finished questions fold up into one line; the ones still to come are faded.
+QUESTIONS = ["Which event was it?", "How do you want to add your notes?",
+             "Your notes", "Who was there? (optional)"]
+# Short names for the folded-up lines, e.g. "✓ How you'll add notes · Talk it out".
+QUESTION_SHORT = ["Event and your name", "How you'll add notes", "Your notes", "Attendee list (optional)"]
+
+# The four ways to add notes: (key, tile title, tile description, icon).
+METHODS = [
+    ("type", "Type them", "Fastest if you jotted notes on your phone.", ":material/keyboard:"),
+    ("talk", "Talk it out", "Speak for 1 to 5 minutes right after the event.", ":material/mic:"),
+    ("photos", "Photos", "Handwritten notes, business cards, name tags.", ":material/photo_camera:"),
+    ("transcript", "Transcript", "Paste or record a conversation you were part of.", ":material/description:"),
+]
+METHOD_TITLES = {"type": "Type your notes", "talk": "Talk it out",
+                 "photos": "Add photos of your notes", "transcript": "Add a conversation transcript"}
+
+# Text boxes we keep. Streamlit forgets a box's value when it isn't on the
+# screen, so on every run we hand each value back to it (a common Streamlit trick).
+KEEP_KEYS = ["event_name", "student_name", "student_blurb", "notes", "debrief",
+             "transcript", "attendees_text", "recording_consent"]
+
+
+def go_to_question(number):
+    st.session_state.question = number
+
+
+def notes_summary():
+    """One short line saying which notes the student has added so far."""
+    parts = []
+    if st.session_state.get("notes", "").strip():
+        parts.append("typed notes")
+    if st.session_state.get("debrief", "").strip():
+        parts.append("spoken debrief")
+    if st.session_state.get("transcript", "").strip():
+        parts.append("transcript")
+    photos = st.session_state.get("saved_note_photos", [])
+    if photos:
+        parts.append(f"{len(photos)} photo" + ("s" if len(photos) > 1 else ""))
+    return ", ".join(parts).capitalize() if parts else "Nothing added yet"
+
+
+def answer_summary(number):
+    if number == 0:
+        bits = [st.session_state.get("event_name", ""), st.session_state.get("student_name", "")]
+        return " · ".join(b for b in bits if b) or "Skipped"
+    if number == 1:
+        method = st.session_state.get("method")
+        return next((title for key, title, _, _ in METHODS if key == method), "Not picked")
+    if number == 2:
+        return notes_summary()
+    return ""
+
+
 def show_input_stage():
-    st.write("Just left a firm visit? Dump everything you remember. "
-             "Get organized contacts and follow-up emails back.")
+    for key in KEEP_KEYS:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
 
-    # This button must come BEFORE the boxes it fills in (a Streamlit rule).
-    if st.button("Try it with sample data (fake people)"):
-        st.session_state.debrief = load_sample("voice_note.txt")
-        st.session_state.attendees_text = load_sample("attendees.csv")
-        st.session_state.event_name = "Kestrel Partners info session at UNC"
+    current = st.session_state.get("question", 0)
 
-    st.text_input("Event", key="event_name",
-                  placeholder="e.g. Jefferies info session at UNC")
+    for number, question in enumerate(QUESTIONS):
+        if number < current:
+            # Done: one line with a check and an Edit button.
+            with st.container(key=f"qdone_{number}"):
+                left, right = st.columns([6, 1], vertical_alignment="center")
+                left.markdown(look.question_line("done", number, QUESTION_SHORT[number],
+                                                 answer_summary(number)), unsafe_allow_html=True)
+                right.button("Edit", key=f"edit_{number}", type="tertiary",
+                             on_click=go_to_question, args=(number,))
+        elif number == current:
+            with st.container(border=True, key="spotlight"):
+                st.markdown(f'<div class="debrief-qcount">Question {number + 1} of {len(QUESTIONS)}</div>',
+                            unsafe_allow_html=True)
+                st.subheader(question if number != 2 else
+                             METHOD_TITLES.get(st.session_state.get("method"), "Your notes"))
+                [ask_event, ask_method, ask_notes, ask_attendees][number]()
+        else:
+            st.markdown(look.question_line("later", number, QUESTION_SHORT[number], ""),
+                        unsafe_allow_html=True)
+
+
+def ask_event():
+    st.caption("This goes in the subject line of every follow-up.")
+    st.text_input("Event", key="event_name", placeholder="e.g. Jefferies info session at UNC")
     col1, col2 = st.columns(2)
     col1.text_input("Your name (for the sign-off)", key="student_name")
     col2.text_input("About you, one line (optional)", key="student_blurb",
-                    placeholder="e.g. UNC sophomore, Kenan-Flagler, interested in IB")
+                    placeholder="e.g. UNC sophomore, interested in IB")
+    left, right = st.columns([1, 1], vertical_alignment="center")
+    # on_click runs BEFORE the page is drawn again, so it can fill in the boxes.
+    left.button("Try it with sample data (fake people)", type="tertiary", on_click=use_sample)
+    with right:
+        st.button("Next", type="primary", key="next_0", on_click=go_to_question, args=(1,),
+                  use_container_width=True)
 
-    # ---- Notes: four ways in, use any mix ----
-    st.header("1. Your notes")
-    st.caption("**Transcript** of a conversation · **Typed** notes · **Photos** of "
-               "handwritten notes · spoken **Debrief**. Use any one, or mix them. Audio is "
-               "turned into text and then thrown away. Only the text is ever used.")
 
-    tab_convo, tab_type, tab_photo, tab_debrief = st.tabs(
-        ["🎧 Transcript", "⌨️ Typed", "📷 Photos", "🎙️ Debrief"])
+def use_sample():
+    st.session_state.debrief = load_sample("voice_note.txt")
+    st.session_state.attendees_text = load_sample("attendees.csv")
+    st.session_state.event_name = "Kestrel Partners info session at UNC"
+    st.session_state.method = "talk"
+    go_to_question(3)
 
-    with tab_convo:
-        show_conversation_tab()
 
-    with tab_type:
-        st.text_area("Typed notes", key="notes", height=220,
+def pick_method(method):
+    st.session_state.method = method
+    go_to_question(2)
+
+
+def ask_method():
+    st.caption("Pick one. You can add notes another way after.")
+    chosen = st.session_state.get("method")
+    for row in (METHODS[:2], METHODS[2:]):
+        cols = st.columns(2)
+        for col, (key, title, description, icon) in zip(cols, row):
+            with col.container(key=f"tileon_{key}" if key == chosen else f"tile_{key}"):
+                st.button(f"**{title}**  \n{description}", key=f"pick_{key}", icon=icon,
+                          on_click=pick_method, args=(key,), use_container_width=True)
+
+
+def ask_notes():
+    method = st.session_state.get("method", "type")
+    if method == "type":
+        st.text_area("Everything you remember, in any order", key="notes", height=220,
                      placeholder="Sarah, VP Charlotte, UNC alum, golf, email her re: summer "
                                  "program. Mike, NY analyst, M&A...")
-
-    with tab_photo:
-        note_photos = st.file_uploader(
-            "Photos of handwritten notes, business cards or name tags",
-            type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True)
-
-    with tab_debrief:
-        st.write("Walk out of the event and talk for **1 to 5 minutes** about who you met: "
-                 "names, titles, offices, what you talked about, and anything they asked "
-                 "you to follow up on.")
+    elif method == "talk":
+        st.write("Talk for **1 to 5 minutes** about who you met: names, titles, offices, what "
+                 "you talked about, and anything they asked you to follow up on.")
         audio_to_text("debrief", "Record your debrief (up to 5 minutes)", max_minutes=5)
-        st.text_area("Your debrief as text (fix any mistakes)", key="debrief", height=220,
-                     placeholder="Talked to Sarah, VP in Charlotte, UNC alum, likes golf, "
-                                 "said to email her about the summer program. Then Mike...")
+        st.text_area("Your debrief as text (fix any mistakes)", key="debrief", height=200,
+                     placeholder="Talked to Sarah, VP in Charlotte, UNC alum, likes golf...")
+    elif method == "photos":
+        saved = st.session_state.get("saved_note_photos", [])
+        uploaded = st.file_uploader("Handwritten notes, business cards or name tags",
+                                    type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True)
+        if uploaded:
+            st.session_state.saved_note_photos = uploaded
+        elif saved:
+            st.caption(f"{len(saved)} photo(s) added.")
+            st.button("Remove photos", type="tertiary",
+                      on_click=lambda: st.session_state.pop("saved_note_photos", None))
+    else:
+        show_conversation_tab()
 
-    # ---- Attendee list ----
-    st.header("2. Attendee list (optional, but helps a lot)")
-    st.caption("Paste it, upload a CSV, or upload a screenshot of the event email.")
+    st.caption(f"Added so far: {notes_summary()}")
+    left, right = st.columns([1, 1], vertical_alignment="center")
+    left.button("Add notes another way too", type="tertiary", on_click=go_to_question, args=(1,))
+    right.button("Next", type="primary", key="next_2", on_click=go_to_question, args=(3,),
+                 use_container_width=True)
+
+
+def ask_attendees():
+    st.caption("The event's list of bankers. It helps match half-remembered names. "
+               "Paste it, upload a CSV, or add a screenshot of the event email. Or skip it.")
     st.text_area("Paste the list", key="attendees_text", height=120)
     attendee_file = st.file_uploader("...or upload a CSV / text file", type=["csv", "txt"])
-    attendee_photos = st.file_uploader("...or upload screenshots",
-                                       type=["png", "jpg", "jpeg", "webp"],
+    if attendee_file:
+        st.session_state.saved_attendee_file = attendee_file
+    attendee_photos = st.file_uploader("...or upload screenshots", type=["png", "jpg", "jpeg", "webp"],
                                        accept_multiple_files=True)
+    if attendee_photos:
+        st.session_state.saved_attendee_photos = attendee_photos
 
-    # ---- Go ----
-    if st.button("Organize my notes", type="primary"):
-        notes = st.session_state.get("notes", "")
-        debrief = st.session_state.get("debrief", "")
-        if debrief.strip():
-            notes = (notes + "\n\nMY SPOKEN DEBRIEF:\n" + debrief).strip()
-        attendee_text = st.session_state.get("attendees_text", "")
-        if attendee_file:
-            attendee_text += "\n" + attendee_file.getvalue().decode("utf-8", errors="ignore")
+    if st.button("Organize my notes", type="primary", use_container_width=True):
+        organize()
 
-        transcript = st.session_state.get("transcript", "")
 
-        if not notes.strip() and not note_photos and not transcript.strip():
-            st.warning("Add some notes first: a transcript, typed notes, a photo, or an audio debrief.")
-            return
+def organize():
+    note_photos = st.session_state.get("saved_note_photos", [])
+    attendee_file = st.session_state.get("saved_attendee_file")
+    attendee_photos = st.session_state.get("saved_attendee_photos", [])
 
-        try:
-            with st.spinner("Reading your notes and sorting out who's who..."):
-                result = ai.organize_notes(notes, note_photos or [], attendee_text,
-                                           attendee_photos or [], transcript)
-        except Exception as error:
-            st.error(f"Something went wrong: {error}")
-            return
+    notes = st.session_state.get("notes", "")
+    debrief = st.session_state.get("debrief", "")
+    if debrief.strip():
+        notes = (notes + "\n\nMY SPOKEN DEBRIEF:\n" + debrief).strip()
+    attendee_text = st.session_state.get("attendees_text", "")
+    if attendee_file:
+        attendee_text += "\n" + attendee_file.getvalue().decode("utf-8", errors="ignore")
 
-        if not result.contacts:
-            st.warning("I couldn't find any people in those notes. Try adding names.")
-            return
+    transcript = st.session_state.get("transcript", "")
 
-        counter.add("notes_processed", 1)
-        if not st.session_state.get("debrief_counted"):
-            st.session_state.debrief_counted = True
-            counter.add("people_debriefed", 1)
-        counter.add("contacts_created", len(result.contacts))
+    if not notes.strip() and not note_photos and not transcript.strip():
+        st.warning("Add some notes first (question 3): typed notes, a spoken debrief, "
+                   "a photo, or a transcript.")
+        return
 
-        # Save everything we need later. Widget values disappear when we change
-        # screens, so we copy them into our own session_state keys here.
-        st.session_state.contacts = [c.model_dump() for c in result.contacts]
-        st.session_state.firm = result.firm
-        st.session_state.email_pattern = result.email_pattern
-        st.session_state.pattern_from_list = bool(result.email_pattern)
-        st.session_state.info = {
-            "event_name": st.session_state.get("event_name", ""),
-            "student_name": st.session_state.get("student_name", ""),
-            "student_blurb": st.session_state.get("student_blurb", ""),
-        }
+    try:
+        with st.spinner("Reading your notes and sorting out who's who..."):
+            result = ai.organize_notes(notes, note_photos, attendee_text,
+                                       attendee_photos, transcript)
+    except Exception as error:
+        st.error(f"Something went wrong: {error}")
+        return
 
-        needs_asking = any(c["needs_confirmation"] and c["possible_matches"]
-                           for c in st.session_state.contacts)
-        go_to("confirm" if needs_asking else "review")
+    if not result.contacts:
+        st.warning("I couldn't find any people in those notes. Try adding names.")
+        return
+
+    counter.add("notes_processed", 1)
+    if not st.session_state.get("debrief_counted"):
+        st.session_state.debrief_counted = True
+        counter.add("people_debriefed", 1)
+    counter.add("contacts_created", len(result.contacts))
+
+    # Save everything we need later, in our own session_state keys.
+    st.session_state.contacts = [c.model_dump() for c in result.contacts]
+    st.session_state.firm = result.firm
+    st.session_state.email_pattern = result.email_pattern
+    st.session_state.pattern_from_list = bool(result.email_pattern)
+    st.session_state.info = {
+        "event_name": st.session_state.get("event_name", ""),
+        "student_name": st.session_state.get("student_name", ""),
+        "student_blurb": st.session_state.get("student_blurb", ""),
+    }
+
+    needs_asking = any(c["needs_confirmation"] and c["possible_matches"]
+                       for c in st.session_state.contacts)
+    go_to("confirm" if needs_asking else "review")
 
 
 def audio_to_text(target_key, record_label, allow_upload=False, disabled=False,
@@ -702,7 +818,7 @@ def debrief_page():
     stage = st.session_state.get("stage", "input")
     step = {"input": 0, "confirm": 1, "review": 2}.get(stage, 3)
     look.eyebrow(f"Event debrief · step {step + 1} of 4")
-    st.title(["New debrief", "Who did you mean?", "Your contacts", "Your follow-ups"][step])
+    st.title(["Add your notes", "Match names", "Review people", "Copy your follow-ups"][step])
     look.steps(step)
     if stage == "input":
         show_input_stage()

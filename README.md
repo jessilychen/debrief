@@ -119,7 +119,7 @@ The first time you record, your phone asks for microphone permission. Tap **Allo
 | `ai.py` | All Claude calls (organize notes, write drafts) + the email-pattern helper |
 | `transcribe.py` | Voice notes and recorded conversations → text (Whisper), any length |
 | `nav_menu.py` | The sidebar menu with the moving blue bracket (a small custom HTML/CSS/JavaScript component) |
-| `look.py` | The look: hover effects, the step tracker and the sidebar (colors and font are in `.streamlit/config.toml`) |
+| `look.py` | The look: the sky-blue top stripe, hover effects, the step tracker and the sidebar (colors and the Roboto font are in `.streamlit/config.toml`) |
 | `tracker.py` | The "My contacts" spreadsheet: sorting by company and seniority, CSV save and load |
 | `counter.py` | The usage counter (shown only on the hidden admin page) |
 | `icon.png`, `.streamlit/config.toml` | App icon, colors, and hiding developer menus |

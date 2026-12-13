@@ -1,28 +1,30 @@
-# Look and feel ("Carolina": sky blue + navy). This file has no secrets, so it's safe to upload to GitHub.
-# Hover effects and the step tracker are in look.py.
+# Look and feel: navy + sky blue on white, Roboto font. This file has no secrets, so it's safe to upload to GitHub.
+# Hover effects, the top stripe and the step tracker are in look.py.
 [theme]
 base = "light"
-primaryColor = "#4B9CD3"            # sky blue: buttons, checkboxes, active menu item
-backgroundColor = "#F4F8FC"         # very light blue page background
-secondaryBackgroundColor = "#E8F2FA" # text boxes and chips
-textColor = "#13294B"               # navy
-linkColor = "#2A6A9E"
-borderColor = "#DCE6F1"
+primaryColor = "#13294B"             # navy: buttons, checkboxes, focus rings
+backgroundColor = "#FFFFFF"          # white page
+secondaryBackgroundColor = "#F4F5F7" # light gray text boxes
+textColor = "#222222"                # near-black body text
+linkColor = "#2B6CB0"                # blue links
+linkUnderline = true
+borderColor = "#DADDE1"              # light gray borders
 showWidgetBorder = true
-font = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
-headingFont = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
-headingFontWeights = [600, 600, 600, 600, 600, 600]
-codeFont = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"   # the copy boxes use the same font as the app
+font = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
+headingFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
+headingFontWeights = [500, 500, 500, 500, 500, 500]
+codeFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"   # the copy boxes use the same font as the app
 codeFontSize = "14px"
 codeBackgroundColor = "#FFFFFF"
-baseRadius = "12px"
+baseRadius = "8px"
 showSidebarBorder = false
 
 [theme.sidebar]
 backgroundColor = "#13294B"          # navy sidebar
 secondaryBackgroundColor = "#1C3A66"
-textColor = "#E6EEF7"
-borderColor = "#24477A"
+textColor = "#FFFFFF"
+borderColor = "#2A4A7A"
+primaryColor = "#4B9CD3"
 
 [client]
 toolbarMode = "minimal"   # hide developer menus from people using the app
