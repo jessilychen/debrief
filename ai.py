@@ -1,8 +1,10 @@
 """Everything that talks to Claude lives in this file.
 
-Two jobs:
+Three jobs:
   1. organize_notes(): messy notes (+ photos, + attendee list) -> contact cards
   2. draft_emails():   contact cards -> one short follow-up email per person
+  3. find_profiles():  one contact -> likely LinkedIn profiles and work emails,
+                       found with Claude's web search, each with a confidence %
 
 We describe the shape of the answer we want with Pydantic classes below.
 Claude is then forced to reply in exactly that shape, so we never have to
@@ -10,6 +12,8 @@ pick apart free-form text.
 """
 
 import base64
+import re
+import urllib.parse
 from io import BytesIO
 
 import anthropic
@@ -61,6 +65,25 @@ class Draft(BaseModel):
 
 class DraftsResult(BaseModel):
     drafts: list[Draft]
+
+
+class LinkedInOption(BaseModel):
+    url: str         # must be a linkedin.com/in/ link that showed up in the search results
+    name: str
+    headline: str    # e.g. "Vice President, Leveraged Finance at Kestrel Partners"
+    confidence: int  # 0-100: how sure Claude is this is the person the student met
+    reason: str      # one short line: what matched, what didn't
+
+
+class EmailOption(BaseModel):
+    email: str
+    confidence: int  # 0-100: how likely this address is right
+    reason: str      # where the format came from
+
+
+class ProfileSearch(BaseModel):
+    linkedin: list[LinkedInOption]
+    emails: list[EmailOption]
 
 
 # ---------------------------------------------------------------------------
@@ -274,6 +297,121 @@ def draft_emails(contacts, student_name, student_blurb, event_name):
     for draft in result.drafts:
         draft.linkedin_note = fit_linkedin(draft.linkedin_note)
     return result
+
+
+# ---------------------------------------------------------------------------
+# Find LinkedIn profiles and work emails (Claude + web search)
+# ---------------------------------------------------------------------------
+
+FIND_INSTRUCTIONS = """A college student met a finance professional at a recruiting event and \
+wants to connect on LinkedIn and send a follow-up email. Use web search to find (1) this \
+person's LinkedIn profile and (2) their likely work email address. Search only for their \
+public professional profile and work email. Never look for or return home addresses, phone \
+numbers, personal emails, family details or anything else private.
+
+LINKEDIN: return up to 3 options, best first. ONLY return linkedin.com/in/ links that appeared \
+in your search results. Never build or guess a URL. Include partial matches (same name, \
+unclear firm) with a low confidence so the student has options to check. Return an empty list \
+only if no linkedin.com/in/ result has this person's name.
+Confidence (0-100) that it's the person the student met:
+- 85-95: name, current firm AND title or office all match the notes
+- 60-84: name and firm match, but title/office unclear or slightly off
+- 30-59: name matches and the firm is related (past job, similar name), or details conflict
+- under 30: only the name matches
+Never use 100. "reason": one short line saying what matched and what didn't.
+
+EMAILS: return up to 3 options, best first. First find the firm's email format from public \
+sources: the firm's own website, press releases, SEC filings, news articles, or sites that \
+list company email formats. Then apply it to this person's name. If the student's attendee \
+list already showed a pattern, include that as an option too.
+Confidence (0-100) that the address is right:
+- 70-85: the format appears with several real examples on the firm's own pages or filings
+- 50-69: the format comes from an email-format listing site or a single example
+- 20-49: a common format with weak or no evidence
+Never above 85: an email can't be confirmed without sending to it. "reason": one short line \
+naming where the format came from.
+
+Keep searches few and targeted (about 3 to 5)."""
+
+
+def _linkedin_slug(url):
+    """The part after linkedin.com/in/ ("sarah-whitfield-123"), or "" if it isn't a profile link."""
+    match = re.search(r"linkedin\.com/in/([^/?#\s]+)", url or "", re.IGNORECASE)
+    return urllib.parse.unquote(match.group(1)).lower() if match else ""
+
+
+def find_profiles(contact, firm, event_name, known_pattern=""):
+    """Search the web for this contact's LinkedIn profile and work email.
+
+    Returns {"linkedin": [...], "emails": [...]}: up to 3 options each, best
+    first, each with a "confidence" percentage and a one-line "reason".
+    """
+    client = anthropic.Anthropic()
+    about = "\n".join(f"{label}: {value}" for label, value in [
+        ("Name", contact.get("name", "")),
+        ("Title", contact.get("title", "")),
+        ("Office", contact.get("office", "")),
+        ("Firm", contact.get("firm", "") or firm),
+        ("Met at", event_name),
+        ("Talked about", "; ".join(contact.get("topics", []))),
+        ("Other details", "; ".join(contact.get("personal_details", []))),
+        ("Email pattern from the student's attendee list", known_pattern),
+    ] if value)
+    messages = [{"role": "user", "content": "The person the student met:\n" + about}]
+    # The basic web search tool: its results come back as plain links we can check.
+    tools = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 6}]
+
+    seen_links = set()
+    for _ in range(4):  # a long search can pause; we let it continue a few times
+        response = client.beta.messages.parse(
+            model=MODEL,
+            max_tokens=8000,
+            system=FIND_INSTRUCTIONS,
+            messages=messages,
+            tools=tools,
+            output_format=ProfileSearch,
+            output_config={"effort": "medium"},
+        )
+        for block in response.content:
+            if getattr(block, "type", "") == "web_search_tool_result" and isinstance(block.content, list):
+                for result in block.content:
+                    slug = _linkedin_slug(getattr(result, "url", ""))
+                    if slug:
+                        seen_links.add(slug)
+        if response.stop_reason != "pause_turn":
+            break
+        messages.append({"role": "assistant", "content": response.content})
+
+    if response.stop_reason == "refusal":
+        raise RuntimeError("Claude declined this search.")
+    found = response.parsed_output
+    if found is None:
+        raise RuntimeError("The search didn't finish. Try again.")
+
+    # Safety checks in plain Python, not left to the AI.
+    # A LinkedIn link that came straight from a search result keeps its score
+    # (max 95%). One Claude only read on another page (like Crunchbase) could be
+    # mistyped or made up, so it's capped at 50% and labeled "check it".
+    linkedin = []
+    for option in found.linkedin:
+        slug = _linkedin_slug(option.url)
+        if not slug:
+            continue
+        direct = slug in seen_links
+        limit = 95 if direct else 50
+        linkedin.append({"url": option.url, "name": option.name, "headline": option.headline,
+                         "confidence": max(0, min(option.confidence, limit)),
+                         "reason": option.reason, "seen_in_search": direct})
+    emails = []
+    for option in found.emails:
+        address = option.email.strip().lower()
+        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", address):
+            emails.append({"email": address, "confidence": max(0, min(option.confidence, 85)),
+                           "reason": option.reason})
+
+    linkedin.sort(key=lambda o: o["confidence"], reverse=True)
+    emails.sort(key=lambda o: o["confidence"], reverse=True)
+    return {"linkedin": linkedin[:3], "emails": emails[:3]}
 
 
 # ---------------------------------------------------------------------------

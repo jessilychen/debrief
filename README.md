@@ -25,7 +25,8 @@ At firm visits (say, a bank visiting UNC), students talk to 10+ bankers back to 
 4. **Confirm half-remembered names.** "Is 'Mike, NY' **Mike Chen** (Analyst) or **Michael Torres** (Associate)?" Tap the right one.
 5. **Fill gaps** in a short form. Leave anything blank you don't know.
 6. **Suggested emails** come from the firm's format (copied from the attendee list, or typed by you), always labeled **unverified**.
-7. **Get a short follow-up email for each person** (under 120 words) that mentions what you actually talked about, plus an optional **LinkedIn connection note** (under 200 characters). Edit, copy, or open it in your email app.
+7. **Get a short follow-up email for each person** (under 120 words) that mentions what you actually talked about, plus a **LinkedIn connection note** (under 200 characters). Edit, copy, or open it in your email app.
+   - **Find their LinkedIn and work email** (optional button): a public web search returns the top 3 likely LinkedIn profiles and top 3 work-email guesses, each with a confidence percentage. It never logs in to LinkedIn, and emails are always labeled unverified.
    - **LinkedIn notes:** every contact also gets a LinkedIn connection note. It is always 200 characters or fewer (the app checks and trims it, so it never goes over LinkedIn's limit). Each email and note has a copy button.
 8. **My contacts:** every contact you save, sorted by company A to Z, then by seniority (Managing Director first, Analyst last). It's shown two ways: a **by-company view** with each person's name next to quick notes on what you talked about, and a **spreadsheet** that also shows which details each email referenced. Nothing is saved on a server: download it as a CSV, and load that CSV next time to pick up where you left off.
 

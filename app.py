@@ -595,12 +595,91 @@ def show_review_stage():
 # Stage 4: drafts
 # ---------------------------------------------------------------------------
 
+def run_lookup(i, contact):
+    """Search the web for one person's LinkedIn and email; keep the answer in the session."""
+    name = contact["name"] or "this person"
+    try:
+        with st.spinner(f"Searching the web for {name}... (10-30 seconds)"):
+            found = ai.find_profiles(contact, st.session_state.get("firm", ""),
+                                     st.session_state.info.get("event_name", ""),
+                                     st.session_state.get("email_pattern", ""))
+    except Exception as error:
+        st.error(f"Couldn't search for {name}: {error}")
+        return
+    st.session_state.setdefault("lookups", {})[i] = found
+
+
+def use_email(i, address):
+    contact = st.session_state.contacts[i]
+    contact["email"] = address
+    contact["email_status"] = "UNVERIFIED (found with web search)"
+    # Update this person in "My contacts" too (same name + company = update).
+    row = tracker.make_row(contact, st.session_state.drafts.get(i, {}),
+                           st.session_state.info.get("event_name", ""))
+    tracker.add_rows(st.session_state.setdefault("saved_contacts", []), [row])
+
+
+def plain(text):
+    """Text from the web, made safe to show: no link or formatting characters."""
+    return "".join(ch for ch in str(text) if ch not in "[]()*_`<>#|$\\")
+
+
+def show_lookup(i, contact):
+    found = st.session_state.get("lookups", {}).get(i)
+    with st.expander("Find their LinkedIn and work email", expanded=found is not None):
+        if found is None:
+            st.caption("Searches the public web for their LinkedIn profile and the firm's email "
+                       "format. Takes about 10 to 30 seconds.")
+            if st.button("Search the web", key=f"find_{i}", icon=":material/search:"):
+                run_lookup(i, contact)
+                st.rerun()
+            return
+
+        st.caption("Percentages are Claude's estimate from what it found, not a guarantee. "
+                   "Open the profile before you connect. Emails are never verified.")
+
+        st.markdown("**LinkedIn: top matches**")
+        if not found["linkedin"]:
+            st.write("No LinkedIn profile found. Try searching LinkedIn for their name and firm.")
+        for option in found["linkedin"]:
+            url = option["url"]
+            if not url.startswith("http"):
+                url = "https://" + url
+            label = plain(option["name"]) + (" · " + plain(option["headline"]) if option["headline"] else "")
+            st.markdown(f"**{option['confidence']}% match** · [{label}]({url})")
+            note = plain(option["reason"])
+            if not option["seen_in_search"]:
+                note += " · Read on another page, not seen directly in search results. Open it to check."
+            st.caption(note)
+
+        st.markdown("**Work email: top guesses**")
+        if not found["emails"]:
+            st.write("No email format found for this firm.")
+        for n, option in enumerate(found["emails"]):
+            left, right = st.columns([3, 1], vertical_alignment="center")
+            left.code(option["email"], language=None)
+            right.button("Use this email", key=f"use_email_{i}_{n}", type="tertiary",
+                         on_click=use_email, args=(i, option["email"]))
+            st.caption(f"{option['confidence']}% likely · {plain(option['reason'])}")
+
+        if st.button("Search again", key=f"refind_{i}", type="tertiary"):
+            st.session_state.lookups.pop(i, None)
+            run_lookup(i, contact)
+            st.rerun()
+
+
 def show_drafts_stage():
     st.write("Each person gets an email and a LinkedIn connection note. Use the copy button "
              "in the corner of each box. Send within 24 hours if you can.")
 
     contacts = st.session_state.contacts
     drafts = st.session_state.drafts
+
+    if st.button("Find LinkedIn + email for everyone", icon=":material/search:"):
+        for i, c in enumerate(contacts):
+            if i in drafts and i not in st.session_state.get("lookups", {}):
+                run_lookup(i, c)
+        st.rerun()
 
     for i, c in enumerate(contacts):
         if i not in drafts:
@@ -639,6 +718,8 @@ def show_drafts_stage():
                 st.markdown("**LinkedIn note**")
                 st.caption(f"Connection request · {len(note)} / {ai.LINKEDIN_LIMIT} characters")
                 st.code(note, language=None, wrap_lines=True)
+
+            show_lookup(i, c)
 
             with st.expander("Edit"):
                 st.text_input("Subject", value=subject, key=f"subject_{i}")
