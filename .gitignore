@@ -7,3 +7,6 @@
 __pycache__/
 usage_counts.json
 .DS_Store
+
+# the built Swift app (make it with swift-app/build.sh)
+swift-app/build/

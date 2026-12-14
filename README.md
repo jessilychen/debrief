@@ -112,6 +112,23 @@ The first time you record, your phone asks for microphone permission. Tap **Allo
 
 **Tip:** if you leave the app for a long time, your phone may reload it, which clears a debrief you haven't finished. My contacts stays saved, but download a copy now and then as a backup.
 
+## The Swift app (Mac now, iPhone later)
+
+`swift-app/` is a native version of Debrief written in Swift and SwiftUI. It does the same four steps, but audio is turned into text by Apple's speech recognition on the device, and My contacts is saved in a file on the device.
+
+```bash
+cd swift-app
+./build.sh install     # builds Debrief.app and puts it in Applications (no Xcode needed)
+```
+
+The first time, paste your Anthropic key in Settings (it's kept in the Keychain) and allow the microphone and speech recognition when macOS asks. After you rebuild the app, macOS may ask again.
+
+Each person uses their own key, so there's no server. Never put a key in the code: anyone with the app could pull it out.
+
+To check it still works: `swift-app/build/Debrief.app/Contents/MacOS/Debrief --check` (free).
+
+**For iPhone:** install Xcode, create an iOS app project, and add the files in `swift-app/Sources/Debrief/` plus the two permission messages in `Info.plist`. The code already has phone versions of the layout, but they haven't been built or tested yet.
+
 ## Files
 
 | File | What it does |
