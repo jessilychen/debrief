@@ -238,11 +238,9 @@ footer a:hover{color:#fff}
   </footer>
 </main>
 
+<script src="app-link.js"></script>
 <script>
 (function(){
-  // Swap this for your live Streamlit link once it's deployed.
-  var APP_URL = "https://github.com/jessilychen/debrief";
-  document.querySelectorAll('.app-link').forEach(function(a){ a.href = APP_URL });
 
   var hdr = document.getElementById('hdr');
   addEventListener('scroll', function(){ hdr.classList.toggle('stuck', scrollY > 20) }, {passive:true});

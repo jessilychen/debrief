@@ -3,9 +3,9 @@
 Sorted by company (A to Z), then by seniority inside each company
 (Managing Director at the top, Analyst near the bottom), then by name.
 
-Where it lives: in your browser session only (no accounts, nothing saved on
-a server). Download it as a CSV to keep it, and upload that CSV next time
-to pick up where you left off.
+Where it lives: in the student's own browser (see browser_store.py), so it's
+still there next time. Nothing is saved on a server. It can also be
+downloaded as a CSV, and that CSV can be loaded on another device.
 """
 
 import csv

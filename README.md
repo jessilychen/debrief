@@ -17,7 +17,7 @@ At firm visits (say, a bank visiting UNC), students talk to 10+ bankers back to 
    - **Conversation transcript:** the text of your actual coffee chat or event conversation (paste one you have, or turn a recording into text with everyone's OK)
    - **Typed notes**
    - **Photos** of handwritten notes, business cards or name tags
-   - **Audio debrief:** talk for 1 to 5 minutes about who you met (recordings over 5 minutes are turned away before anything is sent for transcription)
+   - **Audio debrief:** talk for 1 to 5 minutes about who you met (recordings over 5 minutes are turned away before they're transcribed)
 
    Audio is always turned into text and then thrown away. Only the text is used.
 2. **Add the attendee list** (optional): paste it, upload a CSV, or upload a screenshot of the event email.
@@ -28,14 +28,14 @@ At firm visits (say, a bank visiting UNC), students talk to 10+ bankers back to 
 7. **Get a short follow-up email for each person** (under 120 words) that mentions what you actually talked about, plus a **LinkedIn connection note** (under 200 characters). Edit, copy, or open it in your email app.
    - **Find their LinkedIn and work email** (optional button): a public web search returns the top 3 likely LinkedIn profiles and top 3 work-email guesses, each with a confidence percentage. It never logs in to LinkedIn, and emails are always labeled unverified.
    - **LinkedIn notes:** every contact also gets a LinkedIn connection note. It is always 200 characters or fewer (the app checks and trims it, so it never goes over LinkedIn's limit). Each email and note has a copy button.
-8. **My contacts:** every contact you save, sorted by company A to Z, then by seniority (Managing Director first, Analyst last). It's shown two ways: a **by-company view** with each person's name next to quick notes on what you talked about, and a **spreadsheet** that also shows which details each email referenced. Nothing is saved on a server: download it as a CSV, and load that CSV next time to pick up where you left off.
+8. **My contacts:** every contact you save, sorted by company A to Z, then by seniority (Managing Director first, Analyst last). It's shown two ways: a **by-company view** with each person's name next to quick notes on what you talked about, and a **spreadsheet** that also shows which details each email referenced. It saves itself in your own browser, so it's still there next time. Nothing is saved on a server. You can also download it as a CSV, as a backup or to move it to another device.
 
 ## Tech stack
 
 | Part | Tool |
 |---|---|
 | App and UI | Python, [Streamlit](https://streamlit.io) |
-| Speech to text | OpenAI Whisper API (long recordings split into 10-minute pieces with ffmpeg) |
+| Speech to text | Whisper (open source, via [faster-whisper](https://github.com/SYSTRAN/faster-whisper)), running inside the app, then Claude fixes misheard words |
 | Reading photos, organizing notes, matching names, writing emails | Claude API (Anthropic), with structured outputs |
 | Usage counter | Google Sheets (via gspread) |
 | Hosting | Streamlit Community Cloud |
@@ -43,8 +43,8 @@ At firm visits (say, a bank visiting UNC), students talk to 10+ bankers back to 
 ## Privacy
 
 - Debrief only uses what you give it: your notes, photos and the attendee list you received. It never looks people up online.
-- There are no accounts. Your notes live in your browser session and disappear when you close the tab, unless you download the CSV.
-- To do its job, your notes are sent to Anthropic (Claude) and, for voice notes, OpenAI (Whisper). Neither uses API data to train its models by default.
+- There are no accounts. Your notes disappear when you close the tab. My contacts is saved only in your own browser, on your device, until you delete it there. On a shared computer, delete it when you're done.
+- To do its job, your notes are sent to Anthropic (Claude), which doesn't use API data to train its models by default. Audio is turned into text inside the app and is never sent to another company; only the text goes to Claude.
 - **Conversation transcripts:** before turning a conversation into text, the app asks you to confirm you're part of the conversation or everyone agreed. Only capture conversations you're in, and ask first on calls with people in other states or at firms that don't allow recording. Debrief throws its copy of the audio away right after transcribing. Only the text is kept, in your session, unless you download it.
 - The usage counter stores only numbers (visits, people who ran a debrief, note sets, contacts, drafts, conversations and minutes transcribed). Never names, notes, emails or recordings. The numbers are private: they show only on a hidden admin page (the app's address + `/admin`) behind `ADMIN_PASSCODE`.
 
@@ -61,6 +61,8 @@ cp .env.example .env              # then open .env and paste in your keys
 streamlit run app.py
 ```
 
+The first time you transcribe audio, the app downloads the Whisper model once (about 140 MB).
+
 Click **"Try it with sample data"** to demo it with fake people.
 
 ### Keys you need (in `.env`)
@@ -68,7 +70,6 @@ Click **"Try it with sample data"** to demo it with fake people.
 | Name | Where to get it |
 |---|---|
 | `ANTHROPIC_API_KEY` | console.anthropic.com → API Keys. Set a monthly spend limit too |
-| `OPENAI_API_KEY` | platform.openai.com → API keys (only needed for voice notes) |
 | `APP_PASSCODE` | Make one up. Leave blank on your laptop to skip the passcode |
 | `ADMIN_PASSCODE` | A different one, just for you. Turns on the hidden admin page with your usage numbers (app address + `/admin`) |
 | `COUNTER_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` | Optional, see below. Without them, counts go to a local file |
@@ -92,7 +93,6 @@ The sidebar says "Saved in: Google Sheet" when it works.
 
 ```toml
 ANTHROPIC_API_KEY = "sk-ant-..."
-OPENAI_API_KEY = "sk-..."
 APP_PASSCODE = "pick-something"
 ADMIN_PASSCODE = "a-different-one-for-you"
 COUNTER_SHEET_ID = "1AbC..."
@@ -110,7 +110,7 @@ Once it's deployed, open your Streamlit link on your phone and add it to your ho
 
 The first time you record, your phone asks for microphone permission. Tap **Allow**.
 
-**Tip:** if you leave the app for a long time, your phone may reload it, which clears anything you haven't downloaded. Download **My contacts** after each event.
+**Tip:** if you leave the app for a long time, your phone may reload it, which clears a debrief you haven't finished. My contacts stays saved, but download a copy now and then as a backup.
 
 ## Files
 
@@ -118,7 +118,9 @@ The first time you record, your phone asks for microphone permission. Tap **Allo
 |---|---|
 | `app.py` | Everything you see and click: the debrief screens, My contacts and the menu |
 | `ai.py` | All Claude calls (organize notes, write drafts) + the email-pattern helper |
-| `transcribe.py` | Voice notes and recorded conversations → text (Whisper), any length |
+| `transcribe.py` | Voice notes and recorded conversations → text (Whisper, then a Claude cleanup), any length |
+| `browser_store.py` | Saves My contacts in the student's own browser |
+| `landing/app-link.js` | Where the landing page's "Try Debrief" buttons go (paste your live link here after you deploy) |
 | `nav_menu.py` | The sidebar menu with the moving blue bracket (a small custom HTML/CSS/JavaScript component) |
 | `look.py` | The look: the sky-blue top stripe, hover effects, the step tracker and the sidebar (colors and the Roboto font are in `.streamlit/config.toml`) |
 | `tracker.py` | The "My contacts" spreadsheet: sorting by company and seniority, CSV save and load |

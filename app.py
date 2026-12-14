@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 load_dotenv()  # reads your .env file on your laptop (Streamlit Cloud uses Secrets instead)
 
 import ai
+import browser_store
 import counter
 import look
 import tracker
@@ -122,12 +123,14 @@ def show_sidebar(current_page):
             # Keep the passcode, "My contacts" and the "already counted" flags
             # (so starting over doesn't count you as a new visitor). Clear the rest.
             keep = {key: st.session_state[key] for key in
-                    ["unlocked", "saved_contacts", "visit_counted", "debrief_counted", "admin"]
+                    ["unlocked", "saved_contacts", "store_seen", "store_works",
+                     "visit_counted", "debrief_counted", "admin"]
                     if key in st.session_state}
             st.session_state.clear()
             st.session_state.update(keep)
             st.rerun()
-        st.caption("Nothing is saved on a server. Download \"My contacts\" to keep it.")
+        st.caption("My contacts is saved in this browser, on this device. "
+                   "Nothing is saved on a server.")
 
 
 # ---------------------------------------------------------------------------
@@ -384,11 +387,11 @@ def audio_to_text(target_key, record_label, allow_upload=False, disabled=False,
     if recording and not disabled and st.button("Turn audio into text",
                                                 key=f"{target_key}_go"):
         try:
-            with st.spinner("Transcribing... about 1 minute per 10 minutes of audio."):
+            with st.spinner("Transcribing... usually 1 to 3 minutes per 10 minutes of audio."):
                 text, minutes = transcribe.transcribe(recording, max_minutes=max_minutes)
         except transcribe.TooLongError as error:
             st.warning(f"{error} Record a shorter debrief, or paste longer notes in the "
-                       "Typed tab. Nothing was sent for transcription.")
+                       "\"Type them\" box. Nothing was transcribed.")
             return
         except Exception as error:
             st.error(f"Couldn't transcribe the audio: {error}")
@@ -759,8 +762,14 @@ def show_contacts_page():
 
     saved = st.session_state.setdefault("saved_contacts", [])
 
-    # Pick up where you left off: load a tracker CSV you downloaded before.
-    with st.expander("Load my saved contacts (CSV from last time)"):
+    if st.session_state.get("store_works", True):
+        st.caption("Saved automatically in this browser, on this device. To move your contacts to "
+                   "another device, download the CSV below and add it there.")
+    else:
+        st.warning("This browser is blocking storage (private window?), so your contacts won't be "
+                   "here next time. Download the CSV before you leave.")
+
+    with st.expander("Add contacts from a CSV (from another device or a backup)"):
         old_file = st.file_uploader("Your My-contacts CSV", type=["csv"], key="tracker_file")
         if old_file and st.button("Add to My contacts"):
             old_rows = tracker.from_csv(old_file.getvalue().decode("utf-8", errors="ignore"))
@@ -815,8 +824,18 @@ def show_contacts_page():
 
     st.download_button("Download My contacts (CSV)", data=tracker.to_csv(saved),
                        file_name="my_contacts.csv", mime="text/csv", type="primary")
-    st.caption("Nothing is saved on a server. Download this file to keep your contacts, "
-               "and load it here next time.")
+    st.caption("Download a copy now and then as a backup: clearing your browser's data also "
+               "clears this list.")
+
+    with st.expander("Delete contacts"):
+        # Each choice is (name, company), which is also how we tell people apart.
+        people = [(row["Name"], row["Company"]) for row in rows]
+        chosen = st.multiselect("Who should be removed?", people,
+                                format_func=lambda p: " · ".join(part for part in p if part) or "Unknown")
+        if st.button("Delete selected", disabled=not chosen):
+            st.session_state.saved_contacts = [r for r in saved
+                                               if (r["Name"], r["Company"]) not in chosen]
+            st.rerun()
 
 
 # ---------------------------------------------------------------------------
@@ -937,3 +956,4 @@ if current_page != "Admin" and not st.session_state.get("visit_counted"):
 look.apply()
 show_sidebar(current_page)
 page.run()
+browser_store.sync()  # load / save "My contacts" in the student's own browser
