@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debrief: just talk, we'll write the follow-ups</title>
+<meta name="description" content="Talk, type or snap your notes after an info session. Debrief drafts a follow-up email and LinkedIn note for every banker you met.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+html,body{background:#0B1626;margin:0}
+*{box-sizing:border-box}
+:root{--bg:#0B1626;--sky:#4B9CD3;--soft:#C9D6E6;--dim:#A9B8CA;--line:rgba(255,255,255,.16);--glass:rgba(255,255,255,.07)}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:2px solid var(--sky);outline-offset:3px;border-radius:10px}
+h1,h2,h3,.g{font-family:"Space Grotesk",sans-serif;font-weight:600;letter-spacing:-.03em;margin:0}
+p{margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 32px;position:relative}
+
+/* soft glows behind everything */
+body{position:relative}
+.bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.glow{position:absolute;border-radius:50%;background:var(--sky);filter:blur(130px);opacity:.26;pointer-events:none;animation:drift 16s ease-in-out infinite alternate}
+.g1{width:620px;height:620px;right:-160px;top:60px}
+.g2{width:520px;height:520px;left:-200px;top:1100px;opacity:.16;animation-delay:-8s}
+@keyframes drift{to{transform:translate(-40px,50px) scale(1.08)}}
+
+/* glass surface */
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+.lift{transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease}
+.lift:hover{transform:translateY(-4px);box-shadow:0 22px 50px rgba(0,0,0,.4);border-color:rgba(255,255,255,.3)}
+
+/* nav */
+header{position:sticky;top:0;z-index:10;padding:18px 0;transition:background .3s,backdrop-filter .3s}
+header.stuck{background:rgba(11,22,38,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:19px}
+.links{display:flex;gap:4px;font-size:14px;background:var(--glass);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px}
+.links a{padding:9px 16px;border-radius:999px;transition:background .25s}
+.links a:hover{background:rgba(255,255,255,.1)}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;padding:14px 24px;border-radius:12px;transition:transform .25s ease,box-shadow .25s ease,background .25s}
+.btn:hover{transform:translateY(-2px)}
+.btn.white{background:#fff;color:var(--bg);font-size:14px;padding:12px 20px;border-radius:999px}
+.btn.sky{background:var(--sky);color:var(--bg);box-shadow:0 10px 30px rgba(75,156,211,.35)}
+.btn.sky:hover{box-shadow:0 16px 40px rgba(75,156,211,.5)}
+.btn.ghost{border:1px solid rgba(255,255,255,.25);font-weight:500}
+.btn.ghost:hover{background:rgba(255,255,255,.07)}
+
+/* hero */
+.hero{text-align:center;padding:64px 0 0;display:flex;flex-direction:column;align-items:center}
+.badge{font-size:13px;color:var(--soft);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 14px}
+.hero h1{font-size:clamp(40px,6vw,72px);line-height:1.02;max-width:860px;margin-top:22px}
+.hero h1 em{font-style:normal;color:#8CC4EC}
+.hero .lede{font-size:18px;line-height:1.55;color:var(--soft);max-width:560px;margin-top:20px}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:30px}
+
+/* voice card */
+.voice{align-self:stretch;margin-top:44px;padding:32px 36px;display:flex;flex-direction:column;gap:24px;border-radius:28px;text-align:left}
+.wave{display:flex;align-items:center;justify-content:center;gap:4px;height:180px}
+.wave i{flex:1 1 0;max-width:10px;border-radius:999px;background:rgba(255,255,255,.22);animation:bar 1.4s ease-in-out infinite alternate}
+.wave i.done{background:linear-gradient(180deg,#8CC4EC,#4B9CD3);box-shadow:0 0 14px rgba(75,156,211,.45)}
+@keyframes bar{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+.vrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px}
+.rec{display:flex;align-items:center;gap:14px}
+.stop{width:56px;height:56px;border-radius:50%;background:var(--sky);display:grid;place-items:center;box-shadow:0 10px 28px rgba(75,156,211,.45);transition:transform .25s}
+.stop:hover{transform:scale(1.06)}
+.stop span{width:18px;height:18px;border-radius:4px;background:var(--bg)}
+.time{font-family:"Space Grotesk",sans-serif;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.sub{font-size:13.5px;color:var(--dim)}
+.said{font-size:16px;line-height:1.6;color:var(--soft);max-width:520px}
+.said mark{background:rgba(75,156,211,.28);color:#fff;font-weight:600;border-radius:4px;padding:1px 5px}
+@media (max-width:560px){.voice{padding:22px 18px}.wave{height:130px;gap:3px}}
+@media (prefers-reduced-motion:reduce){.wave i{animation:none}}
+
+/* what you get: three clear columns */
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:72px;text-align:left;align-self:stretch}
+.three .glass{padding:24px}
+.k{font-size:13px;color:#8CC4EC;font-weight:500}
+.three h3{font-size:19px;margin-top:8px;letter-spacing:-.02em}
+.three p{font-size:14.5px;line-height:1.5;color:var(--dim);margin-top:6px}
+
+/* sections */
+section{padding:120px 0 0;scroll-margin-top:-30px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:36px}
+.head h2{font-size:clamp(32px,4vw,46px);line-height:1.05;max-width:560px}
+.head p{font-size:16px;line-height:1.55;color:var(--soft);max-width:380px}
+
+/* how you use it */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.step{padding:22px;display:flex;flex-direction:column;gap:10px}
+.num{width:36px;height:36px;border-radius:50%;background:var(--sky);color:var(--bg);font-weight:600;display:grid;place-items:center;font-family:"Space Grotesk",sans-serif}
+.step h3{font-size:19px;letter-spacing:-.02em;margin-top:6px}
+.step p{font-size:14.5px;line-height:1.5;color:var(--dim)}
+.mini{margin-top:auto;font-size:13px;color:var(--soft);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px;line-height:1.4}
+.mini b{color:#fff;font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;font-size:13px;font-weight:500}
+.chips span{border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:8px 10px}
+.chips .on{background:var(--sky);color:var(--bg);border-color:var(--sky)}
+
+/* what you get */
+.out{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+.draft{padding:28px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.draft .who{font-size:20px;font-weight:600}
+.draft .body{font-size:15.5px;line-height:1.6;color:#E3EAF3}
+.to{font-size:13.5px;background:rgba(242,193,78,.12);border:1px solid rgba(242,193,78,.3);color:#F2D58A;border-radius:10px;padding:10px 12px}
+.side{display:flex;flex-direction:column;gap:16px}
+.side .glass{padding:24px;flex:1}
+.bigN{font-family:"Space Grotesk",sans-serif;font-size:40px;font-weight:600;letter-spacing:-.03em;margin-top:6px}
+.meter{height:6px;border-radius:999px;background:rgba(255,255,255,.12);margin-top:12px;overflow:hidden}
+.meter i{display:block;height:100%;width:99.5%;background:var(--sky);border-radius:999px;transform-origin:left;transform:scaleX(0);transition:transform 1.2s cubic-bezier(.2,.8,.2,1) .3s}
+.in .meter i{transform:scaleX(1)}
+.side p{font-size:14.5px;line-height:1.5;color:var(--dim);margin-top:8px}
+
+/* closing */
+.close{margin:120px 0 0;padding:56px 32px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px}
+.close h2{font-size:clamp(30px,4vw,44px);line-height:1.08;max-width:640px}
+.close p{color:var(--soft);font-size:16px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;padding:40px 0 48px;font-size:13px;color:#8496AD}
+footer nav{display:flex;gap:20px}
+footer a:hover{color:#fff}
+
+/* fade-up on scroll (only when JS is running) */
+.js .rv{opacity:0;transform:translateY(18px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1);transition-delay:var(--d,0s)}
+.js .rv.in{opacity:1;transform:none}
+
+@media (max-width:900px){
+  .three,.out{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .links{display:none}
+  section{padding-top:84px}
+  .hero{padding-top:52px}
+}
+@media (max-width:560px){
+  .steps{grid-template-columns:1fr}
+  .wrap{padding:0 20px}
+  .btn{padding:13px 20px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .glow{animation:none}
+  .lift,.btn,.meter i{transition:none}
+  .js .rv{opacity:1;transform:none;transition:none}
+  .meter i{transform:scaleX(1)}
+}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+<div class="bg" aria-hidden="true"><div class="glow g1"></div><div class="glow g2"></div></div>
+
+<header id="hdr">
+  <div class="wrap nav">
+    <a class="logo" href="#top">Debrief</a>
+    <nav class="links" aria-label="Main">
+      <a href="#how">How you use it</a>
+      <a href="#get">What you get</a>
+      <a href="#privacy">Privacy</a>
+      <a href="https://github.com/jessilychen/debrief">Code</a>
+    </nav>
+    <a class="btn white app-link" href="#">Try Debrief</a>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+  <div class="hero">
+    <div class="badge rv">Built for finance recruiting</div>
+    <h1 class="rv" style="--d:.08s">Just talk. We'll write the <em>follow-ups.</em></h1>
+    <p class="lede rv" style="--d:.16s">Talk for one to five minutes on the walk home. Every name, title and promise gets sorted into a card, with an email and a LinkedIn note drafted for each person.</p>
+
+    <div class="glass voice rv" style="--d:.26s">
+      <div class="wave" aria-hidden="true"><i style="height:24px;animation-delay:0ms" class="done"></i><i style="height:68px;animation-delay:60ms" class="done"></i><i style="height:107px;animation-delay:120ms" class="done"></i><i style="height:129px;animation-delay:180ms" class="done"></i><i style="height:120px;animation-delay:240ms" class="done"></i><i style="height:74px;animation-delay:300ms" class="done"></i><i style="height:46px;animation-delay:360ms" class="done"></i><i style="height:121px;animation-delay:420ms" class="done"></i><i style="height:165px;animation-delay:480ms" class="done"></i><i style="height:163px;animation-delay:540ms" class="done"></i><i style="height:117px;animation-delay:600ms" class="done"></i><i style="height:51px;animation-delay:660ms" class="done"></i><i style="height:56px;animation-delay:720ms" class="done"></i><i style="height:95px;animation-delay:780ms" class="done"></i><i style="height:108px;animation-delay:840ms" class="done"></i><i style="height:100px;animation-delay:900ms" class="done"></i><i style="height:74px;animation-delay:960ms" class="done"></i><i style="height:31px;animation-delay:1020ms" class="done"></i><i style="height:72px;animation-delay:1080ms" class="done"></i><i style="height:126px;animation-delay:1140ms" class="done"></i><i style="height:157px;animation-delay:1200ms" class="done"></i><i style="height:146px;animation-delay:1260ms" class="done"></i><i style="height:91px;animation-delay:1320ms" class="done"></i><i style="height:36px;animation-delay:1380ms" class="done"></i><i style="height:108px;animation-delay:40ms" class="done"></i><i style="height:146px;animation-delay:100ms" class="done"></i><i style="height:141px;animation-delay:160ms" class="done"></i><i style="height:103px;animation-delay:220ms" class="done"></i><i style="height:52px;animation-delay:280ms" class="done"></i><i style="height:44px;animation-delay:340ms" class="done"></i><i style="height:82px;animation-delay:400ms"></i><i style="height:107px;animation-delay:460ms"></i><i style="height:113px;animation-delay:520ms"></i><i style="height:92px;animation-delay:580ms"></i><i style="height:42px;animation-delay:640ms"></i><i style="height:76px;animation-delay:700ms"></i><i style="height:141px;animation-delay:760ms"></i><i style="height:173px;animation-delay:820ms"></i><i style="height:156px;animation-delay:880ms"></i><i style="height:97px;animation-delay:940ms"></i><i style="height:25px;animation-delay:1000ms"></i><i style="height:86px;animation-delay:1060ms"></i><i style="height:117px;animation-delay:1120ms"></i><i style="height:116px;animation-delay:1180ms"></i><i style="height:92px;animation-delay:1240ms"></i><i style="height:54px;animation-delay:1300ms"></i><i style="height:38px;animation-delay:1360ms"></i><i style="height:86px;animation-delay:20ms"></i><i style="height:126px;animation-delay:80ms"></i><i style="height:141px;animation-delay:140ms"></i><i style="height:118px;animation-delay:200ms"></i><i style="height:56px;animation-delay:260ms"></i></div>
+      <div class="vrow">
+        <div class="rec">
+          <a class="stop app-link" href="#" aria-label="Start a debrief"><span></span></a>
+          <div><div class="time">1:47</div><div class="sub">of 5:00 · audio is never stored</div></div>
+        </div>
+        <p class="said">"…then <mark>Mike</mark>, an <mark>analyst in New York</mark>, told me about the training program…"</p>
+      </div>
+    </div>
+
+    <div class="cta rv" style="--d:.34s">
+      <a class="btn sky app-link" href="#">Start talking</a>
+      <a class="btn ghost" href="#how">Or type, snap or paste instead</a>
+    </div>
+
+    <div class="three" id="privacy">
+      <div class="glass lift rv" style="--d:.3s"><div class="k">You give it</div><h3>Your messy notes</h3><p>Typed, spoken for one to five minutes, photos of handwriting, or a transcript.</p></div>
+      <div class="glass lift rv" style="--d:.38s"><div class="k">You get back</div><h3>A card and two drafts per person</h3><p>An email under 120 words and a LinkedIn note under 200 characters.</p></div>
+      <div class="glass lift rv" style="--d:.46s"><div class="k">You stay in control</div><h3>Honest about guesses</h3><p>Guessed emails are labeled unverified. Nothing is saved on a server.</p></div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="head">
+      <h2 class="rv">How you use it, in four steps.</h2>
+      <p class="rv" style="--d:.08s">About five minutes after an event. You check every step before anything is written.</p>
+    </div>
+    <div class="steps">
+      <div class="glass lift step rv"><div class="num">1</div><h3>Add notes</h3><p>Talk it out, or type, snap photos or paste a transcript.</p><div class="mini">"Sarah, VP in Charlotte, likes golf, email her about the summer program…"</div></div>
+      <div class="glass lift step rv" style="--d:.08s"><div class="num">2</div><h3>Match names</h3><p>Is "Mike, NY analyst" one of these? Tap the right one.</p><div class="chips"><span class="on">Mike Chen</span><span>Michael Torres</span></div></div>
+      <div class="glass lift step rv" style="--d:.16s"><div class="num">3</div><h3>Review people</h3><p>Fix a card or fill a gap. Blank means "I don't know".</p><div class="mini"><b>Sarah Whitfield</b><br>Vice President · Charlotte</div></div>
+      <div class="glass lift step rv" style="--d:.24s"><div class="num">4</div><h3>Copy follow-ups</h3><p>Copy each email and LinkedIn note, then send.</p><div class="chips"><span class="on">Copy email</span><span>Copy note</span></div></div>
+    </div>
+  </section>
+
+  <section id="get">
+    <div class="head">
+      <h2 class="rv">What you get for each person.</h2>
+      <p class="rv" style="--d:.08s">Short, specific, and about what you actually talked about.</p>
+    </div>
+    <div class="out">
+      <div class="glass lift draft rv">
+        <div class="row"><span>Email draft</span><span>40 words</span></div>
+        <div class="who">James Okafor · Managing Director</div>
+        <div class="to">To: james.okafor@kestrelpartners.example (unverified guess, double check)</div>
+        <div class="body">Hi James,<br><br>Thank you for taking the time to talk with me at the Kestrel info session. I really enjoyed hearing about industrials coverage.<br><br>Would you have 15 minutes for a quick call in the next few weeks?</div>
+      </div>
+      <div class="side">
+        <div class="glass lift rv" style="--d:.1s"><div class="row"><span>LinkedIn note</span><span>always fits</span></div><div class="bigN">199 / 200</div><div class="meter"><i></i></div><p>Never over the connection-request limit.</p></div>
+        <div class="glass lift rv" style="--d:.2s"><div class="row"><span>My contacts</span><span>CSV</span></div><p style="color:#fff;font-size:17px;font-weight:600;margin-top:10px">Every person, sorted by firm and seniority</p><p>Download it after each event and keep it.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="glass close rv">
+    <h2>Your next info session ends with every follow-up drafted.</h2>
+    <p>No account needed. Try it with the sample notes first.</p>
+    <a class="btn sky app-link" href="#">Start a debrief</a>
+  </div>
+
+  <footer>
+    <span>Debrief · a student project for finance recruiting</span>
+    <nav><a href="#how">How you use it</a><a href="#get">What you get</a><a href="https://github.com/jessilychen/debrief">Code</a></nav>
+  </footer>
+</main>
+
+<script>
+(function(){
+  // Swap this for your live Streamlit link once it's deployed.
+  var APP_URL = "https://github.com/jessilychen/debrief";
+  document.querySelectorAll('.app-link').forEach(function(a){ a.href = APP_URL });
+
+  var hdr = document.getElementById('hdr');
+  addEventListener('scroll', function(){ hdr.classList.toggle('stuck', scrollY > 20) }, {passive:true});
+
+  var items = document.querySelectorAll('.rv');
+  if (!('IntersectionObserver' in window)) { items.forEach(function(e){ e.classList.add('in') }); return }
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } });
+  }, {threshold:.15});
+  items.forEach(function(e){ io.observe(e) });
+})();
+</script>
+</body>
+</html>
