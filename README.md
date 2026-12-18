@@ -63,6 +63,8 @@ streamlit run app.py
 
 The first time you transcribe audio, the app downloads the Whisper model once (about 140 MB).
 
+**Easier way to start it (Mac):** after that first setup, double-click `Start Debrief.command`. It starts the app and opens the landing page. Keep its Terminal window open while you use Debrief.
+
 Click **"Try it with sample data"** to demo it with fake people.
 
 ### Keys you need (in `.env`)
@@ -111,6 +113,15 @@ Once it's deployed, open your Streamlit link on your phone and add it to your ho
 The first time you record, your phone asks for microphone permission. Tap **Allow**.
 
 **Tip:** if you leave the app for a long time, your phone may reload it, which clears a debrief you haven't finished. My contacts stays saved, but download a copy now and then as a backup.
+
+## Landing page on Vercel
+
+Only the landing page (`landing/`) goes on Vercel. Vercel can't run the Streamlit app itself.
+
+1. At vercel.com, click **Add New → Project** and import this GitHub repo.
+2. Set **Root Directory** to `landing`, leave Framework Preset as **Other**, and click **Deploy**.
+
+`landing/vercel.json` makes `voice.html` the home page. Every push to GitHub updates the site. Once the app is online somewhere, paste its link into `LIVE_APP` in `landing/app-link.js`.
 
 ## The Swift app (Mac now, iPhone later)
 

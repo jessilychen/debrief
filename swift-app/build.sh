@@ -24,7 +24,7 @@ swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos14.0 ${FIX
 
 # 2. Add the app's info, icon and the fake sample data.
 cp Info.plist "$APP/Contents/Info.plist"
-cp ../sample_data/* "$APP/Contents/Resources/"
+cp ../sample_data/* Fonts/*.ttf "$APP/Contents/Resources/"
 for size in 16 32 128 256 512; do
   sips -z $size $size ../icon.png --out build/icon.iconset/icon_${size}x${size}.png >/dev/null
 done

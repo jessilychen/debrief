@@ -1,55 +1,81 @@
+import CoreText
 import SwiftUI
 
-// The look: navy + sky blue on white, same colors as the web version.
+// The look: the same dark "glass" style as the landing page (landing/voice.html).
+// Dark navy page with soft sky-blue glows, see-through cards, sky-blue buttons,
+// Space Grotesk headings and Inter text (both fonts are in swift-app/Fonts).
 extension Color {
-    static let navy = Color(red: 0.075, green: 0.161, blue: 0.294)
-    static let sky = Color(red: 0.294, green: 0.612, blue: 0.827)
-    static let ink = Color(red: 0.133, green: 0.133, blue: 0.133)
-    static let muted = Color(red: 0.373, green: 0.4, blue: 0.439)
-    static let line = Color(red: 0.855, green: 0.867, blue: 0.882)
-    static let field = Color(red: 0.957, green: 0.961, blue: 0.969)
-    static let link = Color(red: 0.169, green: 0.424, blue: 0.69)
-    static let caution = Color(red: 0.55, green: 0.36, blue: 0.0)
+    static let page = Color(red: 0.043, green: 0.086, blue: 0.149)      // #0B1626
+    static let sidebar = Color(red: 0.039, green: 0.075, blue: 0.129)   // #0A1321
+    static let sky = Color(red: 0.294, green: 0.612, blue: 0.827)       // #4B9CD3
+    static let link = Color(red: 0.549, green: 0.769, blue: 0.925)      // #8CC4EC light sky
+    static let ink = Color.white
+    static let soft = Color(red: 0.788, green: 0.839, blue: 0.902)      // #C9D6E6
+    static let muted = Color(red: 0.663, green: 0.722, blue: 0.792)     // #A9B8CA
+    static let glass = Color.white.opacity(0.07)
+    static let line = Color.white.opacity(0.16)
+    static let field = Color.white.opacity(0.05)
+    static let caution = Color(red: 0.949, green: 0.835, blue: 0.541)   // #F2D58A
+}
+
+extension Font {
+    /// Headings, like the landing page.
+    static func grotesk(_ size: CGFloat) -> Font { .custom("Space Grotesk", size: size).weight(.semibold) }
+    /// Everything else.
+    static func inter(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("Inter", size: size).weight(weight) }
+
+    /// Load the two font files that come inside the app. Call once at launch.
+    static func registerAppFonts() {
+        for name in ["SpaceGrotesk", "Inter"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
+    }
 }
 
 struct MainButton: ButtonStyle {
     @Environment(\.isEnabled) var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.body.weight(.medium)).foregroundStyle(.white)
-            .padding(.horizontal, 20).padding(.vertical, 10)
-            .background(Color.navy.opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.35), in: .rect(cornerRadius: 8))
-            .contentShape(.rect)
+        configuration.label.font(.inter(15, .semibold)).foregroundStyle(Color.page)
+            .padding(.horizontal, 22).padding(.vertical, 12)
+            .background(Color.sky.opacity(isEnabled ? 1 : 0.4), in: .rect(cornerRadius: 12))
+            .shadow(color: .sky.opacity(isEnabled ? (configuration.isPressed ? 0.5 : 0.35) : 0), radius: 14, y: 8)
+            .offset(y: configuration.isPressed ? 0 : -1).contentShape(.rect)
+            .animation(.easeOut(duration: 0.2), value: configuration.isPressed)
     }
 }
 
 struct QuietButton: ButtonStyle {
     @Environment(\.isEnabled) var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.body.weight(.medium)).foregroundStyle(Color.navy)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(configuration.isPressed ? Color.field : .white, in: .rect(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.line))
+        configuration.label.font(.inter(14, .medium)).foregroundStyle(.white)
+            .padding(.horizontal, 16).padding(.vertical, 9)
+            .background(Color.white.opacity(configuration.isPressed ? 0.1 : 0.0001), in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.25)))
             .opacity(isEnabled ? 1 : 0.45).contentShape(.rect)
     }
 }
 
 struct TextLink: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.foregroundStyle(configuration.isPressed ? Color.navy : .link).underline().contentShape(.rect)
+        configuration.label.font(.inter(14, .medium)).foregroundStyle(configuration.isPressed ? Color.white : .link).contentShape(.rect)
     }
 }
 
 extension View {
+    /// A see-through glass card. selected = the sky-blue edge and glow.
     func card(selected: Bool = false) -> some View {
-        padding(20).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.navy : .line, lineWidth: selected ? 2 : 1))
+        padding(22).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.glass, in: .rect(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(selected ? Color.sky.opacity(0.7) : .line))
+            .shadow(color: selected ? .sky.opacity(0.18) : .black.opacity(0.28), radius: selected ? 24 : 20, y: 12)
     }
 
-    /// The gray box around text fields.
+    /// The box around text fields.
     func fieldBox() -> some View {
-        textFieldStyle(.plain).padding(10).background(Color.field, in: .rect(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.line))
+        textFieldStyle(.plain).padding(11).background(Color.field, in: .rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.12)))
     }
 }
 
@@ -60,9 +86,9 @@ struct Field: View {
     var hint = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.callout).foregroundStyle(Color.muted)
-            TextField(label, text: $text, prompt: Text(hint)).labelsHidden().fieldBox()
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.inter(13)).foregroundStyle(Color.muted)
+            TextField(label, text: $text, prompt: Text(hint).foregroundStyle(Color.muted.opacity(0.7))).labelsHidden().fieldBox()
         }
     }
 }
@@ -75,10 +101,10 @@ struct BigField: View {
     var height: CGFloat = 160
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.callout).foregroundStyle(Color.muted)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.inter(13)).foregroundStyle(Color.muted)
             ZStack(alignment: .topLeading) {
-                TextEditor(text: $text).font(.body).scrollContentBackground(.hidden).accessibilityLabel(label)
+                TextEditor(text: $text).font(.inter(14)).scrollContentBackground(.hidden).accessibilityLabel(label)
                 if text.isEmpty {
                     Text(hint).foregroundStyle(Color.muted.opacity(0.7)).padding(.leading, 5).allowsHitTesting(false)
                 }
@@ -95,7 +121,8 @@ struct CopyBox: View {
 
     var body: some View {
         HStack(alignment: .top) {
-            Text(text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Text(text).foregroundStyle(Color(red: 0.89, green: 0.918, blue: 0.953)).lineSpacing(3)
+                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
                 #if os(iOS)
                 UIPasteboard.general.string = text
@@ -106,9 +133,10 @@ struct CopyBox: View {
                 copied = true
                 Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
             }
-            .buttonStyle(.plain).font(.callout).foregroundStyle(Color.link)
+            .buttonStyle(TextLink())
         }
-        .padding(12).overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.line))
+        .padding(14).background(Color.field, in: .rect(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.12)))
     }
 }
 
@@ -120,37 +148,64 @@ struct StepTracker: View {
             ForEach(Step.allCases, id: \.self) { step in
                 let done = step.rawValue < current.rawValue, now = step == current
                 ZStack {
-                    Circle().fill(done ? Color.navy : .white)
-                    Circle().stroke(done ? Color.navy : now ? .ink : .line, lineWidth: 1.5)
-                    if done { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.white) } else {
-                        Text("\(step.rawValue + 1)").font(.caption.weight(.medium)).foregroundStyle(now ? Color.ink : .muted)
+                    Circle().fill(now ? Color.sky : done ? Color.sky.opacity(0.25) : .clear)
+                    if !now && !done { Circle().stroke(Color.white.opacity(0.25)) }
+                    if done { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(Color.link) } else {
+                        Text("\(step.rawValue + 1)").font(.grotesk(13)).foregroundStyle(now ? Color.page : .muted)
                     }
                 }
-                .frame(width: 24, height: 24)
+                .frame(width: 30, height: 30).shadow(color: now ? .sky.opacity(0.5) : .clear, radius: 9)
                 #if os(iOS)
-                if now { Text(step.name).font(.callout.weight(.medium)).fixedSize() }  // phones: only the current name fits
+                if now { Text(step.name).font(.inter(14, .semibold)).fixedSize() }  // phones: only the current name fits
                 #else
-                Text(step.name).font(.callout.weight(now ? .medium : .regular)).foregroundStyle(done || now ? Color.ink : .muted).fixedSize()
+                Text(step.name).font(.inter(14, now ? .semibold : .regular)).foregroundStyle(now ? Color.ink : done ? .soft : .muted).fixedSize()
                 #endif
-                if step != .drafts { Rectangle().fill(done ? Color.navy : .line).frame(height: 1) }
+                if step != .drafts { Rectangle().fill(done ? Color.sky.opacity(0.6) : Color.white.opacity(0.14)).frame(height: 1) }
             }
         }
         .accessibilityElement().accessibilityLabel("Step \(current.rawValue + 1) of 4, \(current.name)")
     }
 }
 
+/// The dark page with two soft glows, like the landing page.
+struct Glows: View {
+    var body: some View {
+        GeometryReader { size in
+            ZStack {
+                Color.page
+                // Soft light that fades out to nothing at the edges.
+                RadialGradient(colors: [.sky.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 380)
+                    .frame(width: 760, height: 760).position(x: size.size.width - 40, y: 80)
+                RadialGradient(colors: [.sky.opacity(0.12), .clear], center: .center, startRadius: 0, endRadius: 320)
+                    .frame(width: 640, height: 640).position(x: -60, y: size.size.height - 40)
+            }
+        }
+        .ignoresSafeArea().accessibilityHidden(true)
+    }
+}
+
 /// The scrolling, centered page every screen sits in.
 struct Page<Content: View>: View {
     let title: String
+    var badge = ""
     @ViewBuilder var content: Content
+    @State private var shown = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(title).font(.system(size: 30, weight: .medium)).accessibilityAddTraits(.isHeader)
+                if !badge.isEmpty {
+                    Text(badge).font(.inter(13)).foregroundStyle(Color.soft).padding(.horizontal, 14).padding(.vertical, 6)
+                        .overlay(Capsule().stroke(Color.white.opacity(0.2)))
+                }
+                Text(title).font(.grotesk(44)).tracking(-1.2).accessibilityAddTraits(.isHeader)
                 content
             }
-            .frame(maxWidth: 800, alignment: .leading).padding(.horizontal, 28).padding(.vertical, 32).frame(maxWidth: .infinity)
+            .frame(maxWidth: 800, alignment: .leading).padding(.horizontal, 28).padding(.vertical, 36).frame(maxWidth: .infinity)
+            // One soft fade-up when a page opens. Nothing else moves on its own.
+            .opacity(shown ? 1 : 0).offset(y: shown ? 0 : 14)
+            .onAppear { withAnimation(.easeOut(duration: 0.6)) { shown = true } }
         }
-        .background(.white)
+        .scrollContentBackground(.hidden).background(Glows())
     }
 }

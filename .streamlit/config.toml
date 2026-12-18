@@ -1,29 +1,31 @@
-# Look and feel: navy + sky blue on white, Roboto font. This file has no secrets, so it's safe to upload to GitHub.
-# Hover effects, the top stripe and the step tracker are in look.py.
+# Look and feel: matches the landing page (landing/voice.html). Dark navy, sky blue, glass cards.
+# This file has no secrets, so it's safe to upload to GitHub.
+# The glows, glass cards and hover effects are in look.py.
 [theme]
-base = "light"
-primaryColor = "#13294B"             # navy: buttons, checkboxes, focus rings
-backgroundColor = "#FFFFFF"          # white page
-secondaryBackgroundColor = "#F4F5F7" # light gray text boxes
-textColor = "#222222"                # near-black body text
-linkColor = "#2B6CB0"                # blue links
-linkUnderline = true
-borderColor = "#DADDE1"              # light gray borders
+base = "dark"
+primaryColor = "#4B9CD3"             # sky blue: main buttons, checkboxes, focus rings
+backgroundColor = "#0B1626"          # dark navy page
+secondaryBackgroundColor = "#16253A" # text boxes
+textColor = "#FFFFFF"
+linkColor = "#8CC4EC"                # light sky links
+linkUnderline = false
+borderColor = "#2A3A52"              # soft borders (look.py makes cards see-through)
 showWidgetBorder = true
-font = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
-headingFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
-headingFontWeights = [500, 500, 500, 500, 500, 500]
-codeFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"   # the copy boxes use the same font as the app
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+headingFont = "'Space Grotesk':https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&display=swap"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+codeFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"   # the copy boxes use the same font as the app
 codeFontSize = "14px"
-codeBackgroundColor = "#FFFFFF"
-baseRadius = "8px"
-showSidebarBorder = false
+codeBackgroundColor = "#111E31"
+baseRadius = "12px"
+buttonRadius = "12px"
+showSidebarBorder = true
 
 [theme.sidebar]
-backgroundColor = "#13294B"          # navy sidebar
-secondaryBackgroundColor = "#1C3A66"
+backgroundColor = "#0A1321"
+secondaryBackgroundColor = "#16253A"
 textColor = "#FFFFFF"
-borderColor = "#2A4A7A"
+borderColor = "#1E2D44"
 primaryColor = "#4B9CD3"
 
 [client]

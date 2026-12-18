@@ -37,7 +37,7 @@ struct ContactsScreen: View {
 
             let companies = Dictionary(grouping: shown, by: { $0.company.lowercased() })
             ForEach(orderedCompanies, id: \.self) { key in
-                Text(companies[key]?.first?.company ?? "").font(.title3.weight(.medium)).padding(.top, 8)
+                Text(companies[key]?.first?.company ?? "").font(.grotesk(19)).padding(.top, 8)
                 VStack(spacing: 0) {
                     ForEach(companies[key] ?? []) { row in
                         person(row)
@@ -84,12 +84,12 @@ struct ContactsScreen: View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(row["Name"].isEmpty ? "Unknown" : row["Name"]).fontWeight(.medium)
-                Text([row["Title"], row["Office"]].filter { !$0.isEmpty }.joined(separator: " · ")).font(.callout).foregroundStyle(Color.muted)
+                Text([row["Title"], row["Office"]].filter { !$0.isEmpty }.joined(separator: " · ")).font(.inter(13)).foregroundStyle(Color.muted)
                 if !row["Email"].isEmpty {
-                    Text(row["Email"]).font(.callout).textSelection(.enabled)
-                    if row["Email status"].hasPrefix("UNVERIFIED") { Text("Unverified, double check").font(.caption).foregroundStyle(Color.caution) }
+                    Text(row["Email"]).font(.inter(13)).textSelection(.enabled)
+                    if row["Email status"].hasPrefix("UNVERIFIED") { Text("Unverified, double check").font(.inter(11)).foregroundStyle(Color.caution) }
                 }
-                Text([row["Event"], row["Date met"]].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption).foregroundStyle(Color.muted)
+                Text([row["Event"], row["Date met"]].filter { !$0.isEmpty }.joined(separator: ", ")).font(.inter(11)).foregroundStyle(Color.muted)
             }
             .frame(maxWidth: 260, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {

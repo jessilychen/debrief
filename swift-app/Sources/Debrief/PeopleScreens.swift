@@ -12,7 +12,7 @@ struct ConfirmScreen: View {
         Text("These names could be more than one person on the attendee list. Pick the right one.").foregroundStyle(Color.muted)
         ForEach(asking) { contact in
             VStack(alignment: .leading, spacing: 10) {
-                Text("Who is \"\([contact.name, contact.title, contact.office].filter { !$0.isEmpty }.joined(separator: ", "))\"?").font(.title3.weight(.medium))
+                Text("Who is \"\([contact.name, contact.title, contact.office].filter { !$0.isEmpty }.joined(separator: ", "))\"?").font(.grotesk(19))
                 ForEach(contact.possibleMatches, id: \.self) { match in
                     option(match.label, on: choices[contact.id] == match) { choices[contact.id] = match; answered.insert(contact.id) }
                 }
@@ -28,7 +28,7 @@ struct ConfirmScreen: View {
     private func option(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Color.navy : .muted)
+                Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Color.sky : .muted)
                 Text(label)
                 Spacer()
             }
@@ -47,12 +47,12 @@ struct ReviewScreen: View {
         Field(label: "Firm's email pattern", text: $app.emailPattern, hint: "first.last@firm.com")
         Text(app.patternFromList ? "Copied from an email on your attendee list."
              : "Know the firm's format? Type it to get suggested emails. They're always marked unverified.")
-            .font(.callout).foregroundStyle(Color.muted)
+            .font(.inter(13)).foregroundStyle(Color.muted)
 
         ForEach($app.contacts) { $c in
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(c.name.isEmpty ? "Unknown person" : c.name).font(.title3.weight(.medium))
+                    Text(c.name.isEmpty ? "Unknown person" : c.name).font(.grotesk(19))
                     Spacer()
                     Button("Remove") { app.contacts.removeAll { $0.id == c.id } }.buttonStyle(TextLink())
                 }
@@ -66,7 +66,7 @@ struct ReviewScreen: View {
                 }
                 let guess = app.suggestedEmail(c)
                 if c.email.trimmed.isEmpty && !guess.isEmpty {
-                    Text("Suggested: \(guess). Unverified, double check before sending.").font(.callout).foregroundStyle(Color.caution)
+                    Text("Suggested: \(guess). Unverified, double check before sending.").font(.inter(13)).foregroundStyle(Color.caution)
                 }
                 Field(label: "What did they ask you to follow up about?", text: $c.followUp)
                 pair {
@@ -125,7 +125,7 @@ struct DraftCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(contact.name.isEmpty ? "Unknown person" : contact.name).font(.title3.weight(.medium))
+                Text(contact.name.isEmpty ? "Unknown person" : contact.name).font(.grotesk(19))
                 Text(contact.subtitle).foregroundStyle(Color.muted)
                 Spacer()
                 Button(editing ? "Done" : "Edit") { editing.toggle() }.buttonStyle(TextLink())
@@ -133,7 +133,7 @@ struct DraftCard: View {
             if contact.email.isEmpty { Text("No email yet. Search below, or check the event email.").foregroundStyle(Color.muted) } else {
                 Text("To: \(contact.email)").textSelection(.enabled)
                 if contact.emailIsUnverified {
-                    Label("Unverified guess, double check", systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Color.caution)
+                    Label("Unverified guess, double check", systemImage: "exclamationmark.triangle").font(.inter(13)).foregroundStyle(Color.caution)
                 }
             }
 
@@ -143,11 +143,11 @@ struct DraftCard: View {
                 BigField(label: "LinkedIn note (\(draft.linkedinNote.count) / \(linkedInLimit))", text: Binding(
                     get: { draft.linkedinNote }, set: { draft.linkedinNote = String($0.prefix(linkedInLimit)) }), height: 80)
             } else {
-                Text("Email · \(draft.body.split(whereSeparator: \.isWhitespace).count) words").font(.callout.weight(.medium))
+                Text("Email · \(draft.body.split(whereSeparator: \.isWhitespace).count) words").font(.inter(13, .medium))
                 CopyBox(text: draft.subject)
                 CopyBox(text: draft.body)
                 if !contact.email.isEmpty { Button("Open in my email app", systemImage: "envelope") { openEmail() }.buttonStyle(QuietButton()) }
-                Text("LinkedIn note · \(draft.linkedinNote.count) / \(linkedInLimit) characters").font(.callout.weight(.medium)).padding(.top, 6)
+                Text("LinkedIn note · \(draft.linkedinNote.count) / \(linkedInLimit) characters").font(.inter(13, .medium)).padding(.top, 6)
                 CopyBox(text: draft.linkedinNote)
             }
             Divider()
@@ -160,8 +160,8 @@ struct DraftCard: View {
         if app.searching.contains(contact.id) {
             HStack { ProgressView().controlSize(.small); Text("Searching the web, about 10 to 30 seconds...").foregroundStyle(Color.muted) }
         } else if let found = app.lookups[contact.id] {
-            Text("Percentages are Claude's estimate, not a guarantee. Open the profile before you connect.").font(.callout).foregroundStyle(Color.muted)
-            Text("LinkedIn").font(.callout.weight(.medium))
+            Text("Percentages are Claude's estimate, not a guarantee. Open the profile before you connect.").font(.inter(13)).foregroundStyle(Color.muted)
+            Text("LinkedIn").font(.inter(13, .medium))
             if found.linkedin.isEmpty { Text("No profile found.").foregroundStyle(Color.muted) }
             ForEach(found.linkedin, id: \.url) { option in
                 VStack(alignment: .leading, spacing: 2) {
@@ -172,16 +172,16 @@ struct DraftCard: View {
                             .foregroundStyle(Color.link)
                     }
                     Text(verbatim: option.reason + (option.seenInSearch ? "" : " Not seen directly in search results, so check it."))
-                        .font(.callout).foregroundStyle(Color.muted)
+                        .font(.inter(13)).foregroundStyle(Color.muted)
                 }
             }
-            Text("Work email guesses (unverified)").font(.callout.weight(.medium)).padding(.top, 4)
+            Text("Work email guesses (unverified)").font(.inter(13, .medium)).padding(.top, 4)
             if found.emails.isEmpty { Text("No email format found.").foregroundStyle(Color.muted) }
             ForEach(found.emails, id: \.email) { option in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: "\(option.confidence)% · \(option.email)").textSelection(.enabled)
-                        Text(verbatim: option.reason).font(.callout).foregroundStyle(Color.muted)
+                        Text(verbatim: option.reason).font(.inter(13)).foregroundStyle(Color.muted)
                     }
                     Spacer()
                     Button("Use this email") { app.useEmail(option.email, for: contact) }.buttonStyle(TextLink())

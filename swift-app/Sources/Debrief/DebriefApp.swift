@@ -3,6 +3,7 @@ import SwiftUI
 @main
 enum Main {
     static func main() {
+        Font.registerAppFonts()
         #if os(macOS)
         if CommandLine.arguments.contains(where: { $0.hasPrefix("--check") }) { Checks.run(); return }
         #endif
@@ -36,7 +37,7 @@ struct RootView: View {
 
     var body: some View {
         layout
-            .foregroundStyle(Color.ink).tint(.navy).preferredColorScheme(.light)
+            .font(.inter(14)).foregroundStyle(Color.ink).tint(.sky).preferredColorScheme(.dark)
             .onAppear {
                 app.hasKey = APIKey.load() != nil
                 if !app.hasKey { tab = .settings }  // first launch: the key comes first
@@ -56,7 +57,7 @@ struct RootView: View {
     private var layout: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Debrief").font(.title2.weight(.medium)).padding(.horizontal, 12).padding(.bottom, 10)
+                Text("Debrief").font(.grotesk(22)).tracking(-0.6).padding(.horizontal, 12).padding(.bottom, 10)
                 ForEach(Tab.allCases, id: \.self) { item in
                     Button { tab = item } label: {
                         HStack {
@@ -65,15 +66,18 @@ struct RootView: View {
                             if item == .contacts && !app.saved.isEmpty { Text("\(app.saved.count)").monospacedDigit() }
                         }
                         .padding(.horizontal, 12).padding(.vertical, 9)
-                        .foregroundStyle(tab == item ? Color.navy : .white)
-                        .background(tab == item ? Color.sky : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
+                        .font(.inter(15, tab == item ? .semibold : .regular))
+                        .foregroundStyle(tab == item ? Color.page : .white)
+                        .background(tab == item ? Color.sky : .clear, in: .rect(cornerRadius: 12))
+                        .shadow(color: tab == item ? .sky.opacity(0.35) : .clear, radius: 12, y: 6).contentShape(.rect)
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(tab == item ? .isSelected : [])
                 }
                 Spacer()
-                Button("Start over") { app.startOver(); tab = .debrief }.buttonStyle(.plain).padding(12).disabled(app.busy != nil)
+                Button("Start over") { app.startOver(); tab = .debrief }.buttonStyle(QuietButton()).padding(12).disabled(app.busy != nil)
             }
-            .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 24).frame(width: 210).background(Color.navy)
+            .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 24).frame(width: 220).background(Color.sidebar)
+            .overlay(alignment: .trailing) { Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1) }
             screen(tab)
         }
     }
@@ -91,7 +95,7 @@ struct RootView: View {
 struct DebriefScreen: View {
     @EnvironmentObject var app: AppState
     var body: some View {
-        Page(title: app.step.title) {
+        Page(title: app.step.title, badge: "Event debrief · step \(app.step.rawValue + 1) of 4") {
             StepTracker(current: app.step)
             Group {
                 switch app.step {
@@ -108,8 +112,8 @@ struct DebriefScreen: View {
             if let busy = app.busy {
                 HStack(spacing: 12) { ProgressView().controlSize(.small).tint(.white); Text(busy) }
                     .foregroundStyle(.white).padding(.horizontal, 20).padding(.vertical, 14)
-                    .background(Color.navy, in: .rect(cornerRadius: 12)).padding(24)
-                    .environment(\.colorScheme, .dark)
+                    .background(.ultraThinMaterial, in: .rect(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.line)).padding(24)
             }
         }
     }
@@ -122,7 +126,7 @@ struct SettingsScreen: View {
     var body: some View {
         Page(title: "Settings") {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Anthropic API key").font(.title3.weight(.medium))
+                Text("Anthropic API key").font(.grotesk(19))
                 Text("Debrief uses your key to reach Claude. It's kept in this device's Keychain and sent only to Anthropic.").foregroundStyle(Color.muted)
                 if app.hasKey {
                     HStack {
@@ -142,14 +146,14 @@ struct SettingsScreen: View {
             }
             .card()
             VStack(alignment: .leading, spacing: 12) {
-                Text("Your totals").font(.title3.weight(.medium))
+                Text("Your totals").font(.grotesk(19))
                 ForEach(Counts.names, id: \.self) { name in
                     HStack { Text(name); Spacer(); Text("\(Counts.get(name))").monospacedDigit() }
                 }
             }
             .card()
             Text("Your notes and photos go to Claude to be organized. Audio never leaves this device. Contacts are saved only on this device.")
-                .font(.callout).foregroundStyle(Color.muted)
+                .font(.inter(13)).foregroundStyle(Color.muted)
         }
     }
 }
