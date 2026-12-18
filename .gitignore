@@ -10,3 +10,6 @@ usage_counts.json
 
 # the built Swift app (make it with swift-app/build.sh)
 swift-app/build/
+.vercel
+.env*
+!.env.example
